@@ -15,8 +15,10 @@
     "db:down": "docker compose down",
     "migrate": "npm run migrate -w @krikbuzz/server",
     "dev": "npm run dev -w @krikbuzz/server",
-    "typecheck": "tsc -p packages/contract && tsc -p apps/server",
+    "typecheck": "tsc -p packages/contract && tsc -p packages/engine && tsc -p apps/server",
     "test": "vitest run",
+    "measure": "tsx packages/engine/test/measure.ts",
+    "replay": "tsx packages/engine/test/replay-cricsheet.ts",
     "test:contract": "vitest run --project contract"
   },
   "devDependencies": {
