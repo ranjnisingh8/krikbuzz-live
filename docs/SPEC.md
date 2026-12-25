@@ -119,7 +119,7 @@ Remaining risk: contract question 8.
 - Randomness derives from the round's seed and the ball number, so a restart continues the same match.
 - Scenarios exist only through admin `/simulate`.
 
-**Tuning targets, measured over 20,000 matches:** first-innings average 150-175; 5-8 wickets an innings; the side batting first wins 45-55%; ties below 3%. My rough prototype gave an average of 153 and 46% for the side batting first, so the targets are reachable.
+**Tuning targets, measured over 20,000 matches:** first-innings average 150-175; 5-8 wickets an innings; the side batting first wins 45-55%; ties below 3%. **Measured** (`npm run measure`, 20,000 matches): first-innings average 163.2; 6.3 and 5.6 wickets; side batting first wins 50.3%, chasing 47.6%; ties 2.1%.
 
 ---
 
@@ -231,7 +231,11 @@ I ran a throwaway calculation, kept outside the project.
 | After a four | 78.2% | 80.2% |
 | **After a wicket** | **63.3%** | **57.1%** |
 
-With fixed weights, a wicket hurt no more than a dot: the feature would have looked broken. **Later batters must be weaker, in both the simulator and the tables.** The tables took about 0.6 s to build. For the fixed-weight version, 200,000 random finishes gave 68.4% against 68.5%. Final figures will change with tuning.
+With fixed weights, a wicket hurt no more than a dot: the feature would have looked broken. **Later batters must be weaker, in both the simulator and the tables.** The tables took about 0.6 s to build. For the fixed-weight version, 200,000 random finishes gave 68.4% against 68.5%.
+
+**Rechecked with the finished simulator (build step 2).** For the same situation: before 82.0%, after a dot 79.9%, a four 88.1%, a wicket 69.2%. Before a match the tables give the side batting first 51.3%; simulated matches give 51.4%, counting a tie as half. Needing fewer runs never lowered the chance in any state.
+
+**Fill order matters in the first-innings table.** A no-ball leads to the *free-hit* value with the same balls left and more runs, so both free-hit values must be filled for a run total before moving to a lower one. My prototype got this wrong and showed 23.9% before a match.
 
 ### 8.6 Assumptions and tests
 

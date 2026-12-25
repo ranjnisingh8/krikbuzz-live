@@ -180,3 +180,15 @@ Unit tests show agreement with our reading. These catch mistakes *in* that readi
 4. **A person who knows cricket** signs off every [V] rule against the official Laws.
 
 The engine is accepted only when all four pass.
+
+| Proof | Status | Where |
+|---|---|---|
+| Unit cases, section 3 | Passed | `packages/engine/test/rules.unit.test.ts`, F7 in `matches.ts` |
+| 1. Invariants, 10,000 matches | Passed | `packages/engine/test/matches-*.unit.test.ts` |
+| 2. SQL recount, 200 matches | Passed | `apps/server/test/integration/recount.test.ts` |
+| 3. Real matches | **Not run yet.** The tool is ready and tested on simulated matches | `npm run replay -- <folder>` |
+| 4. Sign-off of every [V] rule | **Waiting for a person** | |
+
+I15's "later overs void" is work for the ball writer, so it is tested in build step 3.
+
+Proof 3 skips matches before October 2022, when the batter's end after a catch changed. Cricsheet's data is offered under the Open Data Commons Attribution License, so credit Cricsheet wherever results are published.
