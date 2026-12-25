@@ -48,7 +48,7 @@ it('notices a wrong striker, wrong runs and a wrong winner', () => {
   expect(edit((m) => {
     const d = ball(m);
     [d.batter, d.non_striker] = [d.non_striker, d.batter];
-  })).toMatch(/striker/);
+  })).toMatch(/: batters /);
   expect(edit((m) => void (ball(m).runs.total += 1))).toMatch(/runs, ours/);
   expect(edit((m) => void (m.info.outcome.winner = 'Nobody'))).toMatch(/winner/);
 });

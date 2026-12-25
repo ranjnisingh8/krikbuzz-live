@@ -64,6 +64,7 @@ function unsupported({ info, innings }: CricsheetMatch): string | null {
         if ((extras.byes ?? 0) > 4 || (extras.legbyes ?? 0) > 4 || (extras.wides ?? 0) > 5) return 'overthrows';
         if (wickets.length > 1) return 'two wickets on one ball';
         if (wickets[0] && !KINDS[wickets[0].kind]) return wickets[0].kind;
+        if (wickets[0]?.kind === 'hit wicket' && extras.wides) return 'hit wicket off a wide';
       }
     }
   }
@@ -121,8 +122,16 @@ export function replay(match: CricsheetMatch): Replay {
       const where = `innings ${index + 1}, ball ${n + 1} (${state.legalBalls} legal)`;
       if (state.end) return void problems.push(`${where}: our innings had already ended`);
       if (state.striker !== d.batter || state.nonStriker !== d.non_striker) {
-        problems.push(`${where}: striker ${d.batter}, ours ${state.striker}`);
-        state = { ...state, striker: d.batter, nonStriker: d.non_striker };
+        problems.push(
+          `${where}: batters ${d.batter} and ${d.non_striker}, ours ${state.striker} and ${state.nonStriker}`,
+        );
+        // Carry on from the recorded batters. If one was replaced without a recorded reason,
+        // the batting order must move on too, or every later wicket would look wrong.
+        const latest = Math.max(order.indexOf(d.batter), order.indexOf(d.non_striker));
+        state = {
+          ...state, striker: d.batter, nonStriker: d.non_striker,
+          nextBatter: Math.max(state.nextBatter, latest + 1),
+        };
       } else if (!deduced) strikersChecked++;
       deduced = false;
       balls++;

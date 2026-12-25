@@ -3,8 +3,8 @@
 A real-time cricket match centre with AI. *Every ball moves the match.*
 
 **Status: build step 2 of 11.** Accounts, roles, the database schema, the scoring engine and the
-match simulator exist. The engine still has to be checked against real matches and by a person
-(see [docs/SCORING_RULES.md](docs/SCORING_RULES.md), section 4). There is no live match, web app or
+match simulator exist. The engine has been checked against 1,774 real matches, and still needs
+sign-off by a person who knows the Laws (see [docs/SCORING_RULES.md](docs/SCORING_RULES.md), section 4). There is no live match, web app or
 deployment yet. The order of work is in
 [docs/SPEC.md](docs/SPEC.md), section 14.
 

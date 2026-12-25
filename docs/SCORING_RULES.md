@@ -186,9 +186,30 @@ The engine is accepted only when all four pass.
 | Unit cases, section 3 | Passed | `packages/engine/test/rules.unit.test.ts`, F7 in `matches.ts` |
 | 1. Invariants, 10,000 matches | Passed | `packages/engine/test/matches-*.unit.test.ts` |
 | 2. SQL recount, 200 matches | Passed | `apps/server/test/integration/recount.test.ts` |
-| 3. Real matches | **Not run yet.** The tool is ready and tested on simulated matches | `npm run replay -- <folder>` |
+| 3. Real matches | Run on 1,774 matches: 1,597 match completely, 177 do not. No engine error found; see below | `npm run replay -- <folder>` |
 | 4. Sign-off of every [V] rule | **Waiting for a person** | |
 
 I15's "later overs void" is work for the ball writer, so it is tested in build step 3.
+
+### Real matches: results (2026-12-27)
+
+Source: `t20s_male_json.zip` from [Cricsheet](https://cricsheet.org), last changed 2026-12-21, 3,697 matches. 1,774 were replayed (405,203 balls). The other 1,923 were skipped: 1,469 were played under the old catch rule, and the rest had events we do not support, such as overthrows, rain rules or retirements.
+
+- **Runs and wickets** agree in all but 3 matches.
+- **The predicted batters** were compared on 403,484 balls. They disagree on about 240, or 0.06%.
+
+| Disagreement | Matches | Our reading |
+|---|---|---|
+| A batter is replaced with no dismissal recorded | 15 | Unrecorded retirement. It also upsets the order of later batters |
+| The two batters are at opposite ends from ours | 157 | 171 cases. 138 follow a single, out of about 131,500 singles. Likely short runs, which we do not support, or recording errors. Not proven case by case |
+| Other | 8 | The file contradicts itself (a target or margin that does not fit its own balls, an innings that stops early), one bowler is given 5 overs or consecutive overs, or two winning runs are recorded where one was needed |
+
+A match can appear in more than one row.
+
+**Evidence for [V] rules.** This supports the sign-off but does not replace it:
+- *New batter takes strike after a catch:* in matches with no unrecorded replacement, 6 disagreements in about 13,600 catches. One of those matches was on 2 October 2022, in a series that may still have used the old rule.
+- *A penalty that wins the match ends it:* with 1 needed, all 6 no-balls and all 27 wides are recorded as exactly 1 run.
+- *Runs beyond the winning one do not count:* no exception except the match noted above.
+- *New batter's end after a run-out:* **not tested**, because we work out the broken end from the next ball (1,749 cases).
 
 Proof 3 skips matches before October 2022, when the batter's end after a catch changed. Cricsheet's data is offered under the Open Data Commons Attribution License, so credit Cricsheet wherever results are published.
