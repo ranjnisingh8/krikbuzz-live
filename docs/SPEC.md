@@ -89,6 +89,8 @@ Each connection has a `cursor` (last `seq` sent) and a state. The hub has a `hea
 3. When `cursor` has reached `head`, switch to `LIVE` in the same synchronous step as the check.
 4. A new ball N: in `REPLAY`, only raise `head`. In `LIVE`: N = cursor + 1, send; N ≤ cursor, ignore; anything higher, return to `REPLAY`.
 
+A Redis message holds only the match ID. The hub reads the balls from the database, so a false, late or repeated message cannot corrupt a stream.
+
 **Why nothing is lost.** A ball landing during replay was committed either before our read, so the read includes it, or after, so its notification raises `head` and forces another read. The switch cannot be interrupted.
 
 ### 4.3 Safety nets
@@ -108,7 +110,15 @@ We follow the contract and control the *length of history*, never the reply:
 - Our own app never uses `since=0`. It loads a scorecard, then connects with its `asOfSeq`.
 - **Test:** 100,000 stored balls. `since=0` returns all of them in order, and other clients' live delay stays within target.
 
-Remaining risk: contract question 8.
+**Measured in build step 3** on the development laptop (`npm run load -- 5 100000 50`), with 101,853 stored balls, about three days of play:
+
+| Test | Result |
+|---|---|
+| `since=0` over HTTP | Complete in about 6 s |
+| 2 full WebSocket replays at once | 7.4 s each; 50 live viewers at most 72 ms behind |
+| 50 full WebSocket replays at once | 46.6 s; 50 live viewers at most 372 ms behind |
+
+Client and servers shared one machine, so network limits are not included. Repeat this on the real server. Remaining risk: contract question 8.
 
 ---
 

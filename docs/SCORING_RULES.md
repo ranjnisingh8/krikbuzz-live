@@ -189,7 +189,7 @@ The engine is accepted only when all four pass.
 | 3. Real matches | Run on 1,774 matches: 1,597 match completely, 177 do not. No engine error found; see below | `npm run replay -- <folder>` |
 | 4. Sign-off of every [V] rule | **Waiting for a person** | |
 
-I15's "later overs void" is work for the ball writer, so it is tested in build step 3.
+I15's "later overs void" is work for the ball writer. It passes in `apps/server/test/integration/writer.test.ts`.
 
 ### Real matches: results (2026-12-27)
 

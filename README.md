@@ -2,10 +2,10 @@
 
 A real-time cricket match centre with AI. *Every ball moves the match.*
 
-**Status: build step 2 of 11.** Accounts, roles, the database schema, the scoring engine and the
-match simulator exist. The engine has been checked against 1,774 real matches, and still needs
-sign-off by a person who knows the Laws (see [docs/SCORING_RULES.md](docs/SCORING_RULES.md), section 4). There is no live match, web app or
-deployment yet. The order of work is in
+**Status: build step 3 of 11.** The demo match plays by itself and reaches viewers over WebSocket,
+from two server instances if wanted. Accounts, roles and the admin `/simulate` endpoint work. The engine has been checked against 1,774 real matches, and still needs
+sign-off by a person who knows the Laws (see [docs/SCORING_RULES.md](docs/SCORING_RULES.md), section 4). Predictions, chat, AI,
+the web app and deployment do not exist yet, so commentary is plain template text for now. The order of work is in
 [docs/SPEC.md](docs/SPEC.md), section 14.
 
 ## Run it
@@ -20,6 +20,10 @@ npm run dev       # http://localhost:3000/api/health
 ```
 
 The server applies database migrations when it starts. The admin email and password are in `.env`.
+
+Watch the match: `GET /api/matches/demo/balls?since=0`, or WebSocket
+`ws://localhost:3000/ws?matchId=demo&since=0`. A new database waits 30 s before its first ball. To
+run a second instance, start it with another `PORT` and the same database and Redis.
 
 ## Test it
 
@@ -37,6 +41,9 @@ CONTRACT_BASE_URL=https://example.com npm run test:contract
 
 This creates a few test accounts there. Add `CONTRACT_ADMIN_EMAIL` and `CONTRACT_ADMIN_PASSWORD`
 to include the admin check.
+
+`npm run load -- [seconds] [stored balls] [full replays]` starts two servers and 50 viewers, then
+kills a server, reconnects everybody and pauses Redis. It needs the Docker services.
 
 `npm run measure` prints simulator statistics from 20,000 matches. `npm run replay -- <folder>`
 replays real matches from [Cricsheet](https://cricsheet.org) JSON files, which are not included here.
