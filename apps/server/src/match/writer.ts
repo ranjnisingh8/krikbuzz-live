@@ -8,7 +8,7 @@ import {
   type BallInput, type InningsState, type Round, type Team,
 } from '@krikbuzz/engine';
 import type pg from 'pg';
-import type { Db } from '../db.ts';
+import { type Db, transaction } from '../db.ts';
 import { ApiError } from '../http/errors.ts';
 import { templateLine } from './template.ts';
 
@@ -24,25 +24,6 @@ export const SCENARIOS = {
   noball: { delivery: 'noball' },
 } satisfies Record<string, Partial<BallInput>>;
 export type Scenario = keyof typeof SCENARIOS;
-
-/** Runs `work` in a transaction. A frozen process cannot hold the match lock for long. */
-async function transaction<T>(db: Db, work: (client: pg.PoolClient) => Promise<T>): Promise<T> {
-  const client = await db.connect();
-  let broken: Error | undefined;
-  try {
-    await client.query(
-      "BEGIN; SET LOCAL idle_in_transaction_session_timeout = '3s'; SET LOCAL statement_timeout = '5s'",
-    );
-    const result = await work(client);
-    await client.query('COMMIT');
-    return result;
-  } catch (error) {
-    await client.query('ROLLBACK').catch((e: Error) => (broken = e));
-    throw error;
-  } finally {
-    client.release(broken); // a connection that could not roll back is discarded
-  }
-}
 
 // --- Rounds ------------------------------------------------------------------------------
 
@@ -197,7 +178,11 @@ async function storeBall(client: pg.PoolClient, matchId: string, scenario?: Scen
 async function endInnings(
   client: pg.PoolClient, matchId: string, now: Current, state: InningsState, teams: readonly [Team, Team],
 ) {
-  await client.query("UPDATE overs SET status = 'void' WHERE innings_id = $1 AND status = 'open'", [now.id]);
+  // Waits for predictions being made right now, then cancels them with the rest.
+  const { rows: unused } = await client.query<{ id: string }>(
+    "UPDATE overs SET status = 'void' WHERE innings_id = $1 AND status = 'open' RETURNING id", [now.id],
+  );
+  await client.query("UPDATE predictions SET status = 'void' WHERE over_id = ANY($1)", [unused.map((o) => o.id)]);
   if (now.innings_no === 1) {
     await client.query(
       'UPDATE innings SET target = $3 WHERE match_id = $1 AND round_no = $2 AND innings_no = 2',
@@ -231,7 +216,7 @@ export function bowlIfDue(
   return transaction(db, async (client) => {
     const { rows } = await client.query<{ wait: number }>(
       `SELECT (extract(epoch FROM next_ball_at - clock_timestamp()) * 1000)::float8 AS wait
-       FROM matches WHERE id = $1 FOR UPDATE`,
+       FROM matches WHERE id = $1 FOR NO KEY UPDATE`,
       [matchId],
     );
     if (!rows[0]) throw new Error(`Match ${matchId} does not exist`);
@@ -255,7 +240,7 @@ export async function simulate(
 ): Promise<{ first: number; last: number }> {
   try {
     return await transaction(db, async (client) => {
-      await client.query('SELECT 1 FROM matches WHERE id = $1 FOR UPDATE', [matchId]);
+      await client.query('SELECT 1 FROM matches WHERE id = $1 FOR NO KEY UPDATE', [matchId]);
       const first = await storeBall(client, matchId, scenario);
       let last = first;
       for (let i = 1; i < balls; i++) last = await storeBall(client, matchId);

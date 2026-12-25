@@ -7,12 +7,15 @@ import { createTokens } from './auth/tokens.ts';
 import { ensureAdmin } from './auth/users.ts';
 import { createDb } from './db.ts';
 import { createDoorbell } from './live/doorbell.ts';
+import { createFeed } from './live/feed.ts';
 import { createHub } from './live/hub.ts';
 import { attachWebSocket } from './live/upgrade.ts';
 import { startMatchLoop } from './match/loop.ts';
 import { createBallStore } from './match/store.ts';
 import { DEMO, ensureDemo } from './match/writer.ts';
 import { migrate } from './migrate.ts';
+import { createModerator, type Judge } from './moderation/moderate.ts';
+import { createSettler } from './play/settle.ts';
 
 export interface ServerOptions {
   port: number;
@@ -24,6 +27,8 @@ export interface ServerOptions {
   ballIntervalMs: number;
   /** Time before the very first ball of a new database, so that over 0 can be predicted. */
   firstBallDelayMs: number;
+  /** AI models that judge chat messages, best first. */
+  judges?: Judge[];
   log: Logger;
 }
 
@@ -40,9 +45,18 @@ export async function startServer(options: ServerOptions) {
 
   const balls = createBallStore(db);
   const hub = createHub(balls, log);
-  const doorbell = createDoorbell(options.redisUrl, hub.ring, log);
+  const feed = createFeed(db, [DEMO], hub.broadcast, log);
+  await feed.ready();
+  const settler = createSettler(db, [DEMO], (matchId) => doorbell.ring(matchId), log);
+  const onChange = (matchId: string) => {
+    hub.ring(matchId);
+    settler.check(matchId);
+    feed.check(matchId);
+  };
+  const doorbell = createDoorbell(options.redisUrl, onChange, log);
   const app = createApp({
     db, balls, log, tokens: createTokens(options.jwtSecret), announce: doorbell.ring,
+    moderate: createModerator(options.judges ?? [], log),
   });
   const server = createServer(app);
   attachWebSocket(server, balls, hub, log);
@@ -58,8 +72,12 @@ export async function startServer(options: ServerOptions) {
     port: (server.address() as AddressInfo).port,
     db,
     hub,
+    /** For tests that change the database directly. */
+    announce: doorbell.ring,
     async close() {
       await loop?.stop();
+      settler.close();
+      feed.close();
       hub.close();
       const closed = new Promise((resolve) => server.close(resolve));
       server.closeIdleConnections();

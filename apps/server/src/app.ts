@@ -4,20 +4,25 @@ import type { Logger } from 'pino';
 import { createGuards } from './auth/middleware.ts';
 import { authRoutes } from './auth/routes.ts';
 import type { Tokens } from './auth/tokens.ts';
+import { chatRoutes } from './chat/routes.ts';
 import type { Db } from './db.ts';
 import { errorHandler, notFound } from './http/errors.ts';
 import { matchRoutes } from './match/routes.ts';
 import type { BallStore } from './match/store.ts';
+import type { Moderator } from './moderation/moderate.ts';
+import { playRoutes } from './play/routes.ts';
 
 export interface AppDeps {
   db: Db;
   tokens: Tokens;
   balls: BallStore;
+  moderate: Moderator;
+  /** Something changed in a match: every instance should look at the database. */
   announce(matchId: string): void;
   log: Logger;
 }
 
-export function createApp({ db, tokens, balls, announce, log }: AppDeps): Express {
+export function createApp({ db, tokens, balls, moderate, announce, log }: AppDeps): Express {
   const app = express();
   const guards = createGuards(db, tokens);
 
@@ -39,6 +44,8 @@ export function createApp({ db, tokens, balls, announce, log }: AppDeps): Expres
   });
   app.use('/api', authRoutes(db, tokens, guards));
   app.use('/api', matchRoutes({ db, guards, balls, announce }));
+  app.use('/api', playRoutes({ db, guards, balls }));
+  app.use('/api', chatRoutes({ db, guards, balls, moderate, announce }));
 
   app.use(notFound);
   app.use(errorHandler(log));

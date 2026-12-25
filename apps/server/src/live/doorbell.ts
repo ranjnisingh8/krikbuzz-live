@@ -1,10 +1,10 @@
-// Tells other instances that a match has new balls. A message is only the match ID: receivers
-// read the balls from the database. Losing messages, or Redis itself, costs at most the hub's
-// 500 ms check.
+// Tells other instances that something changed in a match. A message is only the match ID:
+// receivers read what is new from the database. Losing messages, or Redis itself, costs at most
+// the 500 ms until the next regular check.
 import type { Logger } from 'pino';
 import { createClient } from 'redis';
 
-const CHANNEL = 'krikbuzz:balls';
+const CHANNEL = 'krikbuzz:changed';
 
 export interface Doorbell {
   ring(matchId: string): void;
@@ -13,7 +13,7 @@ export interface Doorbell {
 
 export function createDoorbell(url: string | undefined, onRing: (matchId: string) => void, log: Logger): Doorbell {
   if (!url) {
-    log.warn('REDIS_URL is not set: other instances will notice balls within 500 ms');
+    log.warn('REDIS_URL is not set: other instances will notice changes within 500 ms');
     return { ring: onRing, close: async () => {} };
   }
   const options = {
@@ -27,7 +27,7 @@ export function createDoorbell(url: string | undefined, onRing: (matchId: string
   for (const [name, client] of Object.entries({ publisher, subscriber })) {
     let down = false;
     client.on('error', (err: Error) => {
-      if (!down) log.error({ err, name }, 'Redis is unavailable; balls still arrive, a little later');
+      if (!down) log.error({ err, name }, 'Redis is unavailable; updates still arrive, a little later');
       down = true;
     });
     client.on('ready', () => {

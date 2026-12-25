@@ -47,16 +47,18 @@ const email = z.string().trim().toLowerCase().max(254).pipe(z.email());
 export const signupRequest = z.object({
   email,
   password: z.string().min(6).max(128),
-  name: z.string().trim().min(1).max(50),
+  name: z.string().trim().min(1).max(50).regex(/^\P{Cc}*$/u, 'must not contain control characters'),
 });
 export const loginRequest = z.object({ email, password: z.string().min(1).max(128) });
 export const predictionRequest = z.object({
   innings: z.number().int().min(1).max(2),
   over: z.number().int().min(0).max(19),
   bucket: z.enum(BUCKETS),
-  round: z.number().int().positive().optional(),
+  round: z.number().int().positive().max(2_147_483_647).optional(),
 });
-export const chatRequest = z.object({ text: z.string().trim().min(1).max(280) });
+export const chatRequest = z.object({
+  text: z.string().trim().min(1).max(280).regex(/^[^\p{Cc}]*(?:[\n\r\t][^\p{Cc}]*)*$/u, 'must not contain control characters'),
+});
 export const askRequest = z.object({ question: z.string().trim().min(1).max(300) });
 export const simulateRequest = z.object({
   balls: z.number().int().min(1).max(36).default(1),
@@ -127,6 +129,14 @@ export type Score = z.infer<typeof score>;
 
 /** WebSocket messages other than `ball`. Those of later build steps are added with them. */
 export const resyncMessage = z.object({ type: z.literal('resync'), lastSeq: count });
+const overRef = { round: z.number().int().positive(), innings: z.number().int(), over: count };
+export const predictionLockMessage = z.object({
+  type: z.literal('prediction_lock'), ...overRef,
+  crowd: z.object({ '0-5': count, '6-10': count, '11+': count }),
+});
+export const overSettledMessage = z.object({
+  type: z.literal('over_settled'), ...overRef, runs: count, bucket: z.enum(BUCKETS),
+});
 export const syncMessage = z.object({ type: z.literal('sync'), lastSeq: count });
 
 export const ballsResponse = z.object({ balls: z.array(ball), nextSince: count.optional() });
@@ -156,8 +166,7 @@ export const matchesResponse = z.object({
   ),
 });
 
-export const predictionResponse = z.object({
-  prediction: z.object({
+const prediction = z.object({
     id: z.string(),
     matchId: z.string(),
     round: z.number().int().positive(),
@@ -167,9 +176,12 @@ export const predictionResponse = z.object({
     status: z.enum(['pending', 'settled', 'void']),
     points: count.nullable(),
     createdAt: time,
-  }),
 });
+export type Prediction = z.infer<typeof prediction>;
+export const predictionResponse = z.object({ prediction });
+export const myPredictionsResponse = z.object({ predictions: z.array(prediction) });
 
+export const leaderboardQuery = z.object({ scope: z.enum(['all', 'round']).default('all') });
 export const leaderboardResponse = z.object({
   leaderboard: z.array(
     z.object({
@@ -183,16 +195,20 @@ export const leaderboardResponse = z.object({
   ),
 });
 
-export const chatResponse = z.object({
-  message: z.object({
+const chatMessage = z.object({
     id: z.number().int().positive(),
     matchId: z.string(),
     user: person,
     text: z.string(),
     ballSeq: seq.nullable(),
     createdAt: time,
-  }),
 });
+export type ChatMessage = z.infer<typeof chatMessage>;
+export const chatResponse = z.object({ message: chatMessage });
+export const chatHistoryQuery = z.object({ before: digits.optional() });
+export const chatHistoryResponse = z.object({ messages: z.array(chatMessage) });
+export const chatPush = z.object({ type: z.literal('chat'), message: chatMessage });
+export const leaderboardPush = leaderboardResponse.extend({ type: z.literal('leaderboard') });
 
 export const askResponse = z.object({
   answer: z.string().min(1),

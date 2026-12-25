@@ -2,10 +2,11 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createGzip } from 'node:zlib';
 import { ballsQuery, simulateRequest } from '@krikbuzz/contract';
-import { type RequestHandler, Router } from 'express';
+import { Router } from 'express';
 import type { Guards } from '../auth/middleware.ts';
 import type { Db } from '../db.ts';
-import { ApiError, parseBody } from '../http/errors.ts';
+import { parseBody } from '../http/errors.ts';
+import { matchNotFound, requireMatch } from './middleware.ts';
 import type { BallStore } from './store.ts';
 import { scoreView } from './view.ts';
 import { simulate } from './writer.ts';
@@ -17,8 +18,6 @@ export interface MatchDeps {
   /** Tells every instance that a match has new balls. */
   announce(matchId: string): void;
 }
-
-export const matchNotFound = () => new ApiError('MATCH_NOT_FOUND', 'No such match.');
 
 export function matchRoutes({ db, guards, balls, announce }: MatchDeps): Router {
   const router = Router();
@@ -94,12 +93,7 @@ export function matchRoutes({ db, guards, balls, announce }: MatchDeps): Router 
     }
   });
 
-  const matchExists: RequestHandler<{ id: string }> = async (req, _res, next) => {
-    if ((await balls.lastSeq(req.params.id)) === null) throw matchNotFound();
-    next();
-  };
-
-  router.post('/matches/:id/simulate', ...guards.requireAdmin, matchExists, async (req, res) => {
+  router.post('/matches/:id/simulate', ...guards.requireAdmin, requireMatch(balls), async (req, res) => {
     const matchId = req.params.id as string;
     const { balls: count, scenario } = parseBody(simulateRequest, req.body);
     const { first, last } = await simulate(db, matchId, count, scenario);

@@ -45,6 +45,7 @@ export function createBallStore(db: Db) {
   return {
     /** The latest `seq`, or null if the match does not exist. */
     async lastSeq(matchId: string): Promise<number | null> {
+      if (matchId.includes('\0')) return null; // PostgreSQL text cannot hold it
       const { rows } = await db.query<{ last_seq: number }>(
         'SELECT last_seq FROM matches WHERE id = $1', [matchId],
       );

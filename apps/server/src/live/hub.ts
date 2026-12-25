@@ -167,6 +167,12 @@ export function createHub(store: BallStore, log: Logger) {
       const room = rooms.get(matchId);
       if (room) void pump(room);
     },
+    /** Sends another kind of message to live viewers. Replaying ones load it over HTTP. */
+    broadcast(matchId: string, json: string) {
+      for (const { live, socket } of rooms.get(matchId)?.viewers ?? []) {
+        if (live && socket.bufferedAmount <= LIMITS.unsentBytes) socket.send(json, ignoreError);
+      }
+    },
     viewers: () => [...rooms.values()].reduce((n, room) => n + room.viewers.size, 0),
     close() {
       closed = true;
