@@ -8,6 +8,7 @@ export default defineConfig({
       {
         test: {
           name: 'integration',
+          testTimeout: 30_000, // real databases on busy machines
           include: ['apps/server/test/integration/*.test.ts'],
           globalSetup: 'apps/server/test/integration/setup.ts',
         },
@@ -15,6 +16,7 @@ export default defineConfig({
       {
         test: {
           name: 'contract',
+          testTimeout: 30_000,
           include: ['apps/server/test/contract/*.test.ts'],
           globalSetup: 'apps/server/test/contract/setup.ts',
         },

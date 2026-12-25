@@ -112,10 +112,6 @@ it('unknown endpoints return a JSON 404', async () => {
 });
 
 describe('still to come', () => {
-  it.todo('step 3: GET /api/matches');
-  it.todo('step 3: GET /api/matches/:id/balls returns every ball after since');
-  it.todo('step 3: /ws sends every ball after since, then live balls');
-  it.todo('step 3: admin simulate returns stored balls');
   it.todo('step 4: predictions, leaderboard and chat');
   it.todo('step 5: ask');
 });

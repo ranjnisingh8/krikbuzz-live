@@ -17,7 +17,7 @@ export default async function setup(project: TestProject) {
     project.provide('admin', email && password ? { email, password } : null);
     return;
   }
-  const server = await startTestServer('contract');
+  const server = await startTestServer('contract', { ballIntervalMs: 200 });
   project.provide('baseUrl', server.baseUrl);
   project.provide('admin', TEST_ADMIN);
   return () => server.close();

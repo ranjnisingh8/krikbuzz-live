@@ -1,19 +1,13 @@
-import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { existsSync } from 'node:fs';
 import pg from 'pg';
 import { pino } from 'pino';
-import { createApp } from '../src/app.ts';
-import { createTokens } from '../src/auth/tokens.ts';
-import { ensureAdmin } from '../src/auth/users.ts';
-import { createDb } from '../src/db.ts';
-import { migrate } from '../src/migrate.ts';
+import { startServer, type ServerOptions } from '../src/server.ts';
 
 export const TEST_SECRET = 'test-only-secret-that-is-long-enough-000';
 export const TEST_ADMIN = { email: 'admin@krikbuzz.test', password: 'test-admin-password' };
 
 /** Creates an empty database for one test group. Refuses any name not marked as a test. */
-async function freshDatabase(suffix: string): Promise<string> {
+export async function freshDatabase(suffix: string): Promise<string> {
   if (!process.env.TEST_DATABASE_URL && existsSync('.env')) process.loadEnvFile('.env');
   const base = process.env.TEST_DATABASE_URL;
   if (!base) throw new Error('TEST_DATABASE_URL is not set. Run `npm run setup`.');
@@ -30,22 +24,15 @@ async function freshDatabase(suffix: string): Promise<string> {
   return url.href;
 }
 
-export async function startTestServer(suffix: string) {
-  const databaseUrl = await freshDatabase(suffix);
-  const db = createDb(databaseUrl);
-  await migrate(db);
-  await ensureAdmin(db, TEST_ADMIN.email, TEST_ADMIN.password);
-  const app = createApp({ db, tokens: createTokens(TEST_SECRET), log: pino({ level: 'silent' }) });
-  const server = createServer(app);
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const { port } = server.address() as AddressInfo;
-  return {
-    baseUrl: `http://127.0.0.1:${port}`,
-    databaseUrl,
-    async close() {
-      server.closeAllConnections();
-      await new Promise((resolve) => server.close(resolve));
-      await db.end();
-    },
-  };
+/** Starts an instance on a free port. No automatic play and no Redis, unless asked for. */
+export async function startInstance(databaseUrl: string, options: Partial<ServerOptions> = {}) {
+  const server = await startServer({
+    port: 0, databaseUrl, jwtSecret: TEST_SECRET, admin: TEST_ADMIN,
+    ballIntervalMs: 0, firstBallDelayMs: 0, log: pino({ level: 'silent' }), ...options,
+  });
+  return { ...server, databaseUrl, baseUrl: `http://127.0.0.1:${server.port}` };
 }
+export type Instance = Awaited<ReturnType<typeof startInstance>>;
+
+export const startTestServer = async (suffix: string, options: Partial<ServerOptions> = {}) =>
+  startInstance(await freshDatabase(suffix), options);

@@ -1,75 +1,24 @@
 // Proof 2 of SCORING_RULES section 4: SQL recounts every scorecard from the stored balls and
 // must agree with the engine. The SQL shares no code with the engine.
-import { randomUUID } from 'node:crypto';
-import {
-  addBall, COMETS, createRound, emptyScorecard, playMatch, TIDES, type Scorecard,
-} from '@krikbuzz/engine';
+import { addBall, emptyScorecard, type Scorecard } from '@krikbuzz/engine';
 import { afterAll, beforeAll, expect, inject, it } from 'vitest';
 import { createDb } from '../../src/db.ts';
+import { addHistory } from '../history.ts';
 
 const MATCHES = 200;
 const db = createDb(inject('databaseUrl'));
 const cards = new Map<string, Scorecard>(); // by innings ID
 
 type Row = Record<string, unknown>;
-/** Inserts many rows in one statement. Column names come from this file only. */
-async function insert(table: string, rows: Row[]) {
-  const columns = Object.keys(rows[0]!).join(', ');
-  await db.query(
-    `INSERT INTO ${table} (${columns}) SELECT ${columns} FROM jsonb_populate_recordset(NULL::${table}, $1)`,
-    [JSON.stringify(rows)],
-  );
-}
 
 beforeAll(async () => {
-  const teams = [COMETS, TIDES];
-  await insert('teams', teams.map(({ id, name, colour }) => ({ id, name, colour })));
-  await insert('players', teams.flatMap((t) => t.players.map((p, i) => ({
-    id: p.id, team_id: t.id, name: p.name, position: i + 1,
-    batting: p.batting, bowling: p.bowling, bowling_type: p.bowlingType,
-  }))));
-  await insert('matches', [{
-    id: 'recount', title: 'T', team_a_id: 'COM', team_b_id: 'TID', status: 'live', current_round: 1, last_seq: 0,
-  }]);
-
-  const rounds: Row[] = [];
-  const innings: Row[] = [];
-  const overs: Row[] = [];
-  const balls: Row[] = [];
-  for (let n = 1; n <= MATCHES; n++) {
-    const sides = n % 2 ? ([COMETS, TIDES] as const) : ([TIDES, COMETS] as const);
-    rounds.push({ match_id: 'recount', round_no: n, seed: n, bat_first_team_id: sides[0].id, status: 'completed' });
-    const ids = [randomUUID(), randomUUID()];
-    const played = playMatch(createRound(n, sides), (no, b, after) => {
-      const innings_id = ids[no - 1]!;
-      if (!cards.has(innings_id)) cards.set(innings_id, emptyScorecard());
-      addBall(cards.get(innings_id)!, b);
-      if (b.deliveryInOver === 1) {
-        overs.push({ id: randomUUID(), innings_id, over_no: b.over, bowler_id: b.bowler, status: 'completed', runs: 0, wickets: 0, legal_balls: 0 });
-      }
-      balls.push({
-        match_id: 'recount', seq: balls.length + 1, innings_id, over_id: overs.at(-1)!.id,
-        delivery_no: b.deliveryInOver, ball_in_over: b.ballInOver,
-        striker_id: b.striker, non_striker_id: b.nonStriker, bowler_id: b.bowler,
-        delivery: b.delivery, contact: b.contact, runs_run: b.runsRun, boundary: b.boundary,
-        runs_bat: b.runsBat, ex_wide: b.wides, ex_noball: b.noBalls, ex_bye: b.byes, ex_legbye: b.legByes,
-        is_legal: b.isLegal, is_free_hit: b.isFreeHit,
-        wicket_kind: b.wicket?.kind ?? null, player_out_id: b.wicket?.playerOut ?? null,
-        fielder_id: b.wicket?.fielder ?? null, end_broken: b.wicket?.endBroken ?? null,
-        score_after: after.runs, wickets_after: after.wickets, legal_after: after.legalBalls,
-        state_before: {}, created_at: '2026-01-01T00:00:00Z',
-      });
-    });
-    played.innings.forEach((s, i) => innings.push({
-      id: ids[i], match_id: 'recount', round_no: n, innings_no: i + 1,
-      batting_team_id: sides[i]!.id, bowling_team_id: sides[1 - i]!.id,
-      runs: s.runs, wickets: s.wickets, legal_balls: s.legalBalls, target: s.target, status: 'completed',
-    }));
-  }
-  await insert('rounds', rounds);
-  await insert('innings', innings);
-  await insert('overs', overs);
-  for (let i = 0; i < balls.length; i += 5000) await insert('balls', balls.slice(i, i + 5000));
+  await db.query(
+    "INSERT INTO matches (id, title, team_a_id, team_b_id, status) VALUES ('recount', 'T', 'COM', 'TID', 'completed')",
+  );
+  await addHistory(db, 'recount', MATCHES, (inningsId, ball) => {
+    if (!cards.has(inningsId)) cards.set(inningsId, emptyScorecard());
+    addBall(cards.get(inningsId)!, ball);
+  });
 }, 60_000);
 afterAll(() => db.end());
 

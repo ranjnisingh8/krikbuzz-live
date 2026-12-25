@@ -82,7 +82,7 @@ describe('roles', () => {
     const { token, user } = await signup();
     expect(await simulate(token)).toBe(403);
     await db.query("UPDATE users SET role = 'admin' WHERE id = $1", [user.id]);
-    expect(await simulate(token)).toBe(501);
+    expect(await simulate(token)).toBe(200);
     await db.query("UPDATE users SET role = 'fan' WHERE id = $1", [user.id]);
     expect(await simulate(token)).toBe(403);
   });
