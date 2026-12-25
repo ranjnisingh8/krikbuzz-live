@@ -1,38 +1,30 @@
-import { createServer } from 'node:http';
 import { pino } from 'pino';
-import { createApp } from './app.ts';
-import { createTokens } from './auth/tokens.ts';
-import { ensureAdmin } from './auth/users.ts';
 import { loadConfig } from './config.ts';
-import { createDb } from './db.ts';
-import { migrate } from './migrate.ts';
+import { startServer } from './server.ts';
 
 const config = loadConfig();
 const log = pino({ level: config.LOG_LEVEL });
-const db = createDb(config.DATABASE_URL);
-db.on('error', (err) => log.error({ err }, 'idle database connection failed'));
-
-const applied = await migrate(db);
-if (applied.length) log.info({ applied }, 'migrations applied');
-if (config.ADMIN_EMAIL && config.ADMIN_PASSWORD) {
-  await ensureAdmin(db, config.ADMIN_EMAIL, config.ADMIN_PASSWORD);
-} else {
-  log.warn('ADMIN_EMAIL and ADMIN_PASSWORD are not set: no admin account was created');
-}
-
-const server = createServer(createApp({ db, tokens: createTokens(config.JWT_SECRET), log }));
-server.listen(config.PORT, () => log.info({ port: config.PORT }, 'listening'));
+const { ADMIN_EMAIL: email, ADMIN_PASSWORD: password } = config;
+const server = await startServer({
+  port: config.PORT,
+  databaseUrl: config.DATABASE_URL,
+  redisUrl: config.REDIS_URL,
+  jwtSecret: config.JWT_SECRET,
+  admin: email && password ? { email, password } : undefined,
+  ballIntervalMs: config.BALL_INTERVAL_MS,
+  firstBallDelayMs: config.FIRST_BALL_DELAY_MS,
+  log,
+});
+log.info({ port: server.port }, 'listening');
 
 let stopping = false;
-function stop(signal: string) {
+async function stop(signal: string) {
   if (stopping) return;
   stopping = true;
   log.info({ signal }, 'shutting down');
   setTimeout(() => process.exit(1), 10_000).unref();
-  server.close(async () => {
-    await db.end();
-    process.exit(0);
-  });
+  await server.close();
+  process.exit(0);
 }
-process.on('SIGTERM', () => stop('SIGTERM'));
-process.on('SIGINT', () => stop('SIGINT'));
+process.on('SIGTERM', () => void stop('SIGTERM'));
+process.on('SIGINT', () => void stop('SIGINT'));

@@ -1,0 +1,77 @@
+// Assembles one instance: HTTP, WebSocket, the match loop and the links between them.
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import type { Logger } from 'pino';
+import { createApp } from './app.ts';
+import { createTokens } from './auth/tokens.ts';
+import { ensureAdmin } from './auth/users.ts';
+import { createDb } from './db.ts';
+import { createDoorbell } from './live/doorbell.ts';
+import { createHub } from './live/hub.ts';
+import { attachWebSocket } from './live/upgrade.ts';
+import { startMatchLoop } from './match/loop.ts';
+import { createBallStore } from './match/store.ts';
+import { DEMO, ensureDemo } from './match/writer.ts';
+import { migrate } from './migrate.ts';
+
+export interface ServerOptions {
+  port: number;
+  databaseUrl: string;
+  redisUrl?: string | undefined;
+  jwtSecret: string;
+  admin?: { email: string; password: string } | undefined;
+  /** Time between balls. Zero turns automatic play off, for tests that bowl their own. */
+  ballIntervalMs: number;
+  /** Time before the very first ball of a new database, so that over 0 can be predicted. */
+  firstBallDelayMs: number;
+  log: Logger;
+}
+
+export async function startServer(options: ServerOptions) {
+  const { log } = options;
+  const db = createDb(options.databaseUrl);
+  db.on('error', (err) => log.error({ err }, 'idle database connection failed'));
+
+  const applied = await migrate(db);
+  if (applied.length) log.info({ applied }, 'migrations applied');
+  if (options.admin) await ensureAdmin(db, options.admin.email, options.admin.password);
+  else log.warn('ADMIN_EMAIL and ADMIN_PASSWORD are not set: no admin account was created');
+  await ensureDemo(db, options.firstBallDelayMs);
+
+  const balls = createBallStore(db);
+  const hub = createHub(balls, log);
+  const doorbell = createDoorbell(options.redisUrl, hub.ring, log);
+  const app = createApp({
+    db, balls, log, tokens: createTokens(options.jwtSecret), announce: doorbell.ring,
+  });
+  const server = createServer(app);
+  attachWebSocket(server, balls, hub, log);
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(options.port, resolve);
+  });
+  const loop = options.ballIntervalMs
+    ? startMatchLoop({ db, matchId: DEMO, intervalMs: options.ballIntervalMs, log, announce: doorbell.ring })
+    : undefined;
+
+  return {
+    port: (server.address() as AddressInfo).port,
+    db,
+    hub,
+    async close() {
+      await loop?.stop();
+      hub.close();
+      const closed = new Promise((resolve) => server.close(resolve));
+      server.closeIdleConnections();
+      // Give viewers and running requests a moment, then insist.
+      const force = setTimeout(() => {
+        hub.terminate();
+        server.closeAllConnections();
+      }, 2000);
+      await closed;
+      clearTimeout(force);
+      await doorbell.close();
+      await db.end();
+    },
+  };
+}

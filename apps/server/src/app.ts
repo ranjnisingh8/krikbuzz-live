@@ -5,15 +5,19 @@ import { createGuards } from './auth/middleware.ts';
 import { authRoutes } from './auth/routes.ts';
 import type { Tokens } from './auth/tokens.ts';
 import type { Db } from './db.ts';
-import { ApiError, errorHandler, notFound } from './http/errors.ts';
+import { errorHandler, notFound } from './http/errors.ts';
+import { matchRoutes } from './match/routes.ts';
+import type { BallStore } from './match/store.ts';
 
 export interface AppDeps {
   db: Db;
   tokens: Tokens;
+  balls: BallStore;
+  announce(matchId: string): void;
   log: Logger;
 }
 
-export function createApp({ db, tokens, log }: AppDeps): Express {
+export function createApp({ db, tokens, balls, announce, log }: AppDeps): Express {
   const app = express();
   const guards = createGuards(db, tokens);
 
@@ -34,11 +38,7 @@ export function createApp({ db, tokens, log }: AppDeps): Express {
     res.json({ status: 'ok' });
   });
   app.use('/api', authRoutes(db, tokens, guards));
-
-  // The role check is real now. The simulator behind it arrives in build step 2-3.
-  app.post('/api/matches/:id/simulate', guards.requireAdmin, () => {
-    throw new ApiError('NOT_IMPLEMENTED', 'The simulator is not built yet.');
-  });
+  app.use('/api', matchRoutes({ db, guards, balls, announce }));
 
   app.use(notFound);
   app.use(errorHandler(log));

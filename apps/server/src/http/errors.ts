@@ -40,7 +40,11 @@ function toApiError(error: unknown): ApiError | undefined {
 
 export function errorHandler(log: Logger): ErrorRequestHandler {
   return (error, req, res, next) => {
-    if (res.headersSent) return next(error);
+    if (res.headersSent) {
+      // Too late for an error reply. Express cuts the connection, so the client sees a failure.
+      log.error({ err: error, method: req.method, path: req.path }, 'failed while replying');
+      return next(error);
+    }
     let known = toApiError(error);
     if (!known) {
       log.error({ err: error, method: req.method, path: req.path }, 'unhandled error');

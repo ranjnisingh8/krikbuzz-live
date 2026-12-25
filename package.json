@@ -18,6 +18,7 @@
     "typecheck": "tsc -p packages/contract && tsc -p packages/engine && tsc -p apps/server",
     "test": "vitest run",
     "measure": "tsx packages/engine/test/measure.ts",
+    "load": "tsx --env-file=.env apps/server/test/load.ts",
     "replay": "tsx packages/engine/test/replay-cricsheet.ts",
     "test:contract": "vitest run --project contract"
   },
@@ -25,6 +26,7 @@
     "@types/express": "^5.0.6",
     "@types/node": "^24.19.5",
     "@types/pg": "^8.23.1",
+    "@types/ws": "^8.18.2",
     "typescript": "^5.9.3",
     "vite": "^6.4.6",
     "vitest": "^3.2.7"
