@@ -118,7 +118,9 @@ We follow the contract and control the *length of history*, never the reply:
 | 2 full WebSocket replays at once | 7.4 s each; 50 live viewers at most 72 ms behind |
 | 50 full WebSocket replays at once | 46.6 s; 50 live viewers at most 372 ms behind |
 
-Client and servers shared one machine, so network limits are not included. Repeat this on the real server. Remaining risk: contract question 8.
+**Step 3 gate, passed 2026-12-27** (`npm run load -- 300`): 50 viewers on two instances for 5 minutes, then an instance killed, a mass reconnect and Redis paused. Every viewer received every ball once, in order. Steady play: median 16 ms, 99% within 51 ms, worst 78 ms. Worst with Redis paused: 417 ms. Longest gap between balls: 2.53 s.
+
+In all these tests, client and servers shared one machine, so network limits are not included. Repeat this on the real server. Remaining risk: contract question 8.
 
 ---
 
