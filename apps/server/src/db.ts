@@ -12,9 +12,32 @@ const types: pg.CustomTypesConfig = {
 export type Db = pg.Pool;
 
 export function createDb(connectionString: string): Db {
-  return new pg.Pool({ connectionString, max: 20, connectionTimeoutMillis: 5000, types });
+  const pool = new pg.Pool({ connectionString, max: 20, connectionTimeoutMillis: 5000, types });
+  // A connection that drops while in use reports it twice: to the running query, which handles
+  // it, and as an event that would stop the whole process if nobody listened.
+  pool.on('connect', (client) => client.on('error', () => {}));
+  return pool;
 }
 
 export function isUniqueViolation(error: unknown): boolean {
   return error instanceof pg.DatabaseError && error.code === '23505';
+}
+
+/** Runs `work` in a transaction. A frozen process cannot hold its locks for long. */
+export async function transaction<T>(db: Db, work: (client: pg.PoolClient) => Promise<T>): Promise<T> {
+  const client = await db.connect();
+  let broken: Error | undefined;
+  try {
+    await client.query(
+      "BEGIN; SET LOCAL idle_in_transaction_session_timeout = '3s'; SET LOCAL statement_timeout = '5s'",
+    );
+    const result = await work(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    await client.query('ROLLBACK').catch((e: Error) => (broken = e));
+    throw error;
+  } finally {
+    client.release(broken); // a connection that could not roll back is discarded
+  }
 }
