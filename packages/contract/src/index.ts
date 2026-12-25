@@ -123,8 +123,21 @@ export const ball = z.object({
   ts: time,
 });
 export type Ball = z.infer<typeof ball>;
+export type Score = z.infer<typeof score>;
+
+/** WebSocket messages other than `ball`. Those of later build steps are added with them. */
+export const resyncMessage = z.object({ type: z.literal('resync'), lastSeq: count });
+export const syncMessage = z.object({ type: z.literal('sync'), lastSeq: count });
 
 export const ballsResponse = z.object({ balls: z.array(ball), nextSince: count.optional() });
+
+/** Query of GET /balls. Digits only, so "1.5", "-1", "1e3" and "" are all refused. */
+const digits = z.string().regex(/^\d{1,15}$/, 'must be a whole number, 0 or more').transform(Number);
+export const sinceParam = digits;
+export const ballsQuery = z.object({
+  since: digits.default(0),
+  limit: digits.pipe(z.number().min(1).max(1000)).optional(),
+});
 
 export const matchesResponse = z.object({
   matches: z.array(

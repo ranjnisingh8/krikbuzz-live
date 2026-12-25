@@ -250,11 +250,15 @@ function fielderFor(kind: WicketKind, bowling: Team, next: () => number): string
   return bowling.players[pick(bowling.players.map((p) => (p.keeper ? 3 : 1)), next)]!.id;
 }
 
+/** The state with a bowler chosen, ready for a ball. */
+export const withBowler = (round: Round, innings: 1 | 2, state: InningsState): InningsState =>
+  state.bowler ? state : setBowler(state, chooseBowler(round, innings, state));
+
 /** Bowls one ball, first choosing a bowler if an over is starting. */
 export function nextBall(
   round: Round, innings: 1 | 2, state: InningsState,
 ): { state: InningsState; result: BallResult } {
-  const ready = state.bowler ? state : setBowler(state, chooseBowler(round, innings, state));
+  const ready = withBowler(round, innings, state);
   return applyBall(ready, chooseBall(round, innings, ready));
 }
 
