@@ -38,9 +38,10 @@ it('since=0 sends every ball, then live ones, from either instance', async () =>
   for (const v of viewers) {
     await v.until(() => v.seqs().at(-1) === last);
     expect(v.seqs()).toEqual(range(1, last));
-    expect(v.messages.every((m) => m.type === 'ball')).toBe(true); // no opening message
+    expect(v.messages[0].type).toBe('ball'); // no opening message
+    expect(v.messages.every((m) => (m.type === 'ball') === ('seq' in m))).toBe(true);
   }
-  expect(viewers[0]!.messages).toEqual(viewers[1]!.messages);
+  expect(viewers[0]!.balls()).toEqual(viewers[1]!.balls());
 });
 
 it('resumes after the last ball received', async () => {
@@ -54,7 +55,7 @@ it('without since, sends only balls bowled after joining', async () => {
   const v = join(b);
   await v.opened();
   await sleep(50);
-  expect(v.messages).toEqual([]);
+  expect(v.balls()).toEqual([]);
   await bowl(2);
   await v.until(() => v.balls().length === 2);
   expect(v.seqs()).toEqual([from + 1, from + 2]);
@@ -63,15 +64,15 @@ it('without since, sends only balls bowled after joining', async () => {
 it('tells a client that is ahead of the server, then continues', async () => {
   const from = last;
   const v = join(a, last + 500);
-  await v.until(() => v.messages.length === 1);
-  expect(v.messages).toEqual([{ type: 'resync', lastSeq: from }]);
+  await v.until(() => v.messages.length >= 1);
+  expect(v.messages[0]).toEqual({ type: 'resync', lastSeq: from });
   await bowl(1);
   await v.until(() => v.seqs().at(-1) === from + 1);
 });
 
 it('marks the end of replay only when asked', async () => {
   const v = join(a, last - 2, '&sync=1');
-  await v.until(() => v.messages.length === 3);
+  await v.until(() => v.messages.length >= 3);
   expect(v.messages[2]).toEqual({ type: 'sync', lastSeq: last });
 });
 
@@ -138,7 +139,7 @@ describe('GET /balls', () => {
     const v = join(b, 0);
     await v.until(() => v.balls().length >= last);
     const { body } = await get(a, '?since=0');
-    expect(body.balls).toEqual(v.messages);
+    expect(body.balls).toEqual(v.balls());
     expect((await get(b)).body).toEqual(body);
   });
 

@@ -1,6 +1,7 @@
 // Runs two real server processes against PostgreSQL and Redis, with 50 viewers, and checks the
 // realtime requirements. Usage: npm run load -- [seconds=60] [stored balls=0] [full replays=2]
 //
+// All 50 viewers are also fans who call every over and chat, unless FANS=0.
 // Phases: steady play, one instance killed without warning, everybody reconnecting at once, and
 // Redis paused. Every viewer must see every ball exactly once, in order, within 1 s.
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
@@ -60,6 +61,8 @@ async function launch(i: number) {
 const kill = (i: number) => processes[i]!.kill('SIGKILL');
 
 // --- Viewers, which reconnect as our own client will ----------------------------------------
+type Other = { type: string; message: { id: number; createdAt: string } };
+const others: Record<string, number> = {};
 let phase = 'steady';
 const delays: Record<string, number[]> = {};
 let spread = 0; // reconnect wait, in ms
@@ -69,6 +72,14 @@ class Viewer {
   reconnects = 0;
   socket!: WebSocket;
   stopped = false;
+  chats: number[] = [];
+  other(m: Other) {
+    others[m.type] = (others[m.type] ?? 0) + 1;
+    if (m.type !== 'chat') return;
+    if (m.message.id <= (this.chats.at(-1) ?? 0)) problems.push(`viewer ${this.id}: chat repeated or out of order`);
+    this.chats.push(m.message.id);
+    (delays['chat'] ??= []).push(Date.now() - Date.parse(m.message.createdAt));
+  }
   constructor(readonly id: number) {
     this.connect();
   }
@@ -80,6 +91,7 @@ class Viewer {
     this.socket.on('message', (data) => {
       const now = Date.now();
       const ball = JSON.parse(String(data)) as Ball;
+      if (ball.type !== 'ball') return void this.other(ball as unknown as Other);
       if (ball.seq !== this.last + 1) problems.push(`viewer ${this.id}: ${this.last} then ${ball.seq}`);
       this.last = ball.seq;
       this.count++;
@@ -93,6 +105,44 @@ class Viewer {
       this.reconnects++;
       setTimeout(() => this.connect(), 50 + Math.random() * spread);
     });
+  }
+}
+
+/** One fan: signs up, then calls each over once and chats every 4 seconds. */
+async function fan(i: number, playing: () => boolean, replies: Record<string, number>) {
+  const call = async (method: string, path: string, token?: string, body?: unknown) => {
+    for (let n = 0; ; n++) {
+      try {
+        const res = await fetch(`http://127.0.0.1:${PORTS[(i + n) % 2]}/api${path}`, {
+          method, signal: AbortSignal.timeout(5000),
+          headers: { 'content-type': 'application/json', ...(token && { authorization: `Bearer ${token}` }) },
+          ...(body !== undefined && { body: JSON.stringify(body) }),
+        });
+        if (method === 'POST') {
+          const key = `${path.split('/').pop()} ${res.status}`;
+          replies[key] = (replies[key] ?? 0) + 1;
+        }
+        return (await res.json()) as any;
+      } catch (error) {
+        if (n > 5) throw error; // one instance may be down, never both
+      }
+    }
+  };
+  await sleep(i * 60);
+  const { token } = await call('POST', '/auth/signup', undefined, {
+    email: `load-${i}@example.com`, password: 'secret123', name: `Fan ${i}`,
+  });
+  let called = '';
+  for (let turn = 0; playing(); turn++) {
+    const next = (await call('GET', '/matches')).matches[0].nextPrediction;
+    if (next && called !== JSON.stringify(next)) {
+      called = JSON.stringify(next);
+      await call('POST', '/matches/demo/predictions', token, {
+        round: next.round, innings: next.innings, over: next.over, bucket: ['0-5', '6-10', '11+'][(i + turn) % 3],
+      });
+    }
+    if (turn % 4 === i % 4) await call('POST', '/matches/demo/chat', token, { text: 'What a shot!' });
+    await sleep(1000);
   }
 }
 
@@ -112,7 +162,9 @@ try {
             let last = 0;
             ws.on('message', (d) => {
               // Reading only `seq` keeps this script from becoming the bottleneck.
-              const seq = Number(/"seq":(\d+)/.exec(String(d))![1]);
+              const found = /^\{"type":"ball","seq":(\d+)/.exec(String(d));
+              if (!found) return; // chat and scores
+              const seq = Number(found[1]);
               if (seq !== last + 1) reject(new Error(`replay: ${last} then ${seq}`));
               last = seq;
               if (last >= start) {
@@ -133,6 +185,9 @@ try {
   }
 
   phase = 'steady';
+  let playing = process.env.FANS !== '0';
+  const replies: Record<string, number> = {};
+  const fans = playing ? Array.from({ length: VIEWERS }, (_, i) => fan(i, () => playing, replies)) : [];
   await sleep(seconds * 1000);
 
   phase = 'instance 1 killed';
@@ -154,6 +209,22 @@ try {
     }
     phase = 'Redis back';
     await sleep(6_000);
+  }
+
+  if (playing) {
+    playing = false;
+    await Promise.all(fans);
+    await sleep(1500); // for the last over to be scored
+    const { rows: wrong } = await db.query(
+      `SELECT user_id FROM (
+         SELECT user_id, sum(points) AS points, count(*) AS n FROM predictions WHERE status = 'settled' GROUP BY 1) c
+       FULL JOIN (SELECT user_id, points, predictions FROM leaderboard_entries WHERE scope = 'all') l USING (user_id)
+       WHERE c.points IS DISTINCT FROM l.points OR c.n IS DISTINCT FROM l.predictions`);
+    if (wrong.length) problems.push(`${wrong.length} fans have a wrong total`);
+    const { rows: scored } = await db.query("SELECT count(*) AS n FROM predictions WHERE status = 'settled'");
+    if (!scored[0].n) problems.push('no prediction was scored');
+    console.log(`fans: ${scored[0].n} calls scored; replies ${JSON.stringify(replies)}; live messages ${JSON.stringify(others)}`);
+    if (Object.keys(replies).some((k) => / 500$/.test(k))) problems.push('a request failed with 500');
   }
 
   // --- Verdict ------------------------------------------------------------------------------

@@ -59,11 +59,11 @@ it('/ws replays every ball after since, then continues live without a gap', asyn
   const viewer = watch(baseUrl, `matchId=demo&since=${since}`);
   await viewer.until(() => (viewer.seqs().at(-1) ?? 0) >= lastSeq + 2, 15_000);
   viewer.close();
-  viewer.messages.forEach((m) => ball.parse(m));
-  expect(viewer.seqs()).toEqual(range(since + 1, since + viewer.messages.length));
+  viewer.balls().forEach((m) => ball.parse(m));
+  expect(viewer.seqs()).toEqual(range(since + 1, since + viewer.balls().length));
   const { body } = await call('GET', `/api/matches/demo/balls?since=${since}`);
   const facts = ({ commentary: _, ...rest }: any) => rest; // only commentary may change later
-  expect(body.balls.slice(0, viewer.messages.length).map(facts)).toEqual(viewer.messages.map(facts));
+  expect(body.balls.slice(0, viewer.balls().length).map(facts)).toEqual(viewer.balls().map(facts));
 }, 20_000);
 
 describe.skipIf(!admin)('POST /api/matches/:id/simulate as admin', () => {

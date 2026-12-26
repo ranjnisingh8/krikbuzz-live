@@ -3,8 +3,10 @@ import { defineConfig } from 'vitest/config';
 // Three independent groups, run in parallel. Each group that needs a database gets its own.
 export default defineConfig({
   test: {
+    maxWorkers: 4, // leaves room for the databases and the rest of a laptop
+    minWorkers: 1,
     projects: [
-      { test: { name: 'unit', include: ['{packages,apps}/**/*.unit.test.ts'] } },
+      { test: { name: 'unit', testTimeout: 30_000, include: ['{packages,apps}/**/*.unit.test.ts'] } },
       {
         test: {
           name: 'integration',

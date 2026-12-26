@@ -112,6 +112,5 @@ it('unknown endpoints return a JSON 404', async () => {
 });
 
 describe('still to come', () => {
-  it.todo('step 4: predictions, leaderboard and chat');
   it.todo('step 5: ask');
 });
