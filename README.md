@@ -2,12 +2,12 @@
 
 A real-time cricket match centre with AI. *Every ball moves the match.*
 
-**Status: build step 4 of 11.** The demo match plays by itself and reaches viewers over WebSocket,
+**Status: build step 5 of 11.** The demo match plays by itself and reaches viewers over WebSocket,
 from two server instances if wanted. Fans can call the runs in an over, climb the leaderboard and
-chat. Accounts, roles and the admin `/simulate` endpoint work. The engine has been checked against 1,774 real matches, and still needs
-sign-off by a person who knows the Laws (see [docs/SCORING_RULES.md](docs/SCORING_RULES.md), section 4). AI,
-the web app and deployment do not exist yet. Until AI arrives, commentary is plain template text, and
-chat accepts only messages made of known harmless words; others get 503. The order of work is in
+chat, and ask questions about the match. Accounts, roles and the admin `/simulate` endpoint work. The engine has been checked against 1,774 real matches, and still needs
+sign-off by a person who knows the Laws (see [docs/SCORING_RULES.md](docs/SCORING_RULES.md), section 4).
+The web app and deployment do not exist yet. **No real AI provider has been tried yet**: the AI features
+were tested with a stand-in model. The order of work is in
 [docs/SPEC.md](docs/SPEC.md), section 14.
 
 ## Run it
@@ -26,6 +26,22 @@ The server applies database migrations when it starts. The admin email and passw
 Watch the match: `GET /api/matches/demo/balls?since=0`, or WebSocket
 `ws://localhost:3000/ws?matchId=demo&since=0`. A new database waits 30 s before its first ball. To
 run a second instance, start it with another `PORT` and the same database and Redis.
+
+## AI providers
+
+Optional. Any service with an OpenAI-compatible API works: fill in the `AI_PRIMARY_*` values in `.env`,
+and `AI_BACKUP_*` for a second one, then run `npm run eval` (or `npm run eval -- backup`). It
+sends about 300 requests and reports whether the model meets the targets in the specification. Chat messages are
+sent to the provider to be judged, without the fan's name or email.
+
+| | With a provider | Without |
+|---|---|---|
+| Commentary | Bank lines, freshened while fans watch | Bank lines, written by AI during development |
+| Ask | Also understands unusual wording, Hindi and Hinglish | Usual English questions; others are refused |
+| Chat | Everything the model finds safe | Only known harmless words; others get 503 |
+| Innings summary | Worded by the model | Template |
+
+In all cases our own code calculates every number.
 
 ## Test it
 

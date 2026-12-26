@@ -95,7 +95,7 @@ A Redis message holds only the match ID. The hub reads the balls from the databa
 
 ### 4.3 Safety nets
 
-- Every 500 ms, hubs with viewers compare `last_seq` with `head`. This covers lost messages and a complete Redis outage.
+- Every 250 ms (500 ms until step 5; shortened for more margin on a slow machine), hubs with viewers compare `last_seq` with `head`. This covers lost messages and a complete Redis outage.
 - The latest 500 balls are kept in memory for fast reconnects.
 - A `LIVE` client with more than 1 MB unsent is closed with 4008. During `REPLAY` we slow down instead of closing.
 - Clients apply a ball only if it is `lastSeq + 1`: lower is dropped, higher triggers a reconnect.
@@ -190,6 +190,8 @@ The next round is created, with all its overs, by the first ball after which any
 The last 30 lines used are avoided, to limit repetition.
 
 **Live lines.** 2-6 balls per call, only while fans are watching and budget remains. The same checks apply; failure keeps the bank line. Timeout 4 s, one retry, dropped after 30 s. After 5 failures or a 429, pause for 60 s.
+
+**Built in step 5.** 28 classes with at least 12 lines each, and 7 special moments with 8 each, written by Claude. The check allows only known words, so a live line with any new word is refused. Checked over 10,000 simulated matches (2.5 million balls): no false claim. Point 5, reading by a person, is still to do. Lines are in `apps/server/src/commentary/bank.ts`.
 
 **Be open about this.** Bank lines are AI-written but not generated at that moment. `source` shows which is which, and we say so if asked. Run evaluations with a working key and enough quota that judges also see live lines.
 
@@ -299,7 +301,7 @@ Changing a wicket to a dot therefore keeps the batter in, facing newly simulated
 
 **Trade-off accepted:** in an outage, some harmless messages are refused. There is no "publish now, check later". No filter is perfect, so admins can also remove messages.
 
-**Built in step 4:** the rate limit, the rules and the strict local check. The two AI steps are empty until step 5, so for now a message with any unknown word gets 503. The word lists were written without a native speaker's review, and need one.
+**Built in steps 4 and 5:** every step of the table. With no provider set, a message with any unknown word gets 503. Fans' names and emails are never sent to a provider. The word lists were written without a native speaker's review, and need one.
 
 **Live delivery.** Chat, closed and scored overs, and the leaderboard are read from the database by each instance, like balls. Without Redis they arrive up to about 0.5 s later. They are not replayed: after reconnecting, a client loads chat and the leaderboard over HTTP.
 
@@ -318,11 +320,13 @@ Changing a wicket to a dot therefore keeps the batter in, facing newly simulated
 
 **Honest claim:** AI cannot introduce a number we did not calculate. It could still phrase a true fact poorly, so facts are passed as complete units, such as "Rao 54 (31)".
 
+**Built in step 5.** Questions close to an intent but asking for a different fact, such as "highest partnership" or "runs in the powerplay", are refused. Win estimates and turning points are refused until the Pulse exists (step 9). A fan's first 8 model calls in a minute may use the model; after that, rules and templates still answer.
+
 **Test:** 80 questions with independently computed answers, including traps and prompt injection. Targets: every number correct; every unsupported question refused.
 
-**Innings summary (G2):** three highlights chosen by largest impact and phrased the same way.
+**Innings summary (G2):** three highlights, phrased the same way. Until step 9 they are the top score, best bowling and biggest over; then those with the largest impact.
 
-**Shared AI budget order:** moderation, Ask, summaries, live commentary.
+**Shared AI budget order:** moderation, Ask, summaries, live commentary. Each may use up to 100%, 80%, 60% and 50% of a provider's allowance, counted per instance. After 5 failures in a row the provider is paused for 60 s; after a 429, for as long as it asks.
 
 ---
 

@@ -235,12 +235,12 @@ Only `commentary` can change after a ball is stored. All match facts are permane
 | `type` | Fields | Notes |
 |---|---|---|
 | `ball` | §3 | **[R]** |
-| `chat` | `message`, as in the REST reply | [P] |
+| `chat` | `message`, as in the REST reply | After a reconnection the latest may come again: ignore an `id` already shown [P] |
 | `commentary` | `ballSeq`, `commentary` | A fresher line replaces the first one [P] |
 | `prediction_lock` | `round`, `innings`, `over`, `crowd` | `crowd`: count per bucket [P] |
 | `over_settled` | `round`, `innings`, `over`, `runs`, `bucket` | [P] |
 | `leaderboard` | `leaderboard`, top 10 | At most 1 per second [P] |
-| `innings_summary` | `round`, `innings`, `text`, `highlights` | [P] |
+| `innings_summary` | `round`, `innings`, `text`, `highlights` | `highlights`: three of `{ "text", "evidence": [seq] }` [P] |
 | `reactions` | `ballSeq`, `counts` | At most 1 per second [P] |
 | `resync` | `lastSeq` | Client is ahead of the server; reload [P] |
 | `sync` | `lastSeq` | End of replay. Sent only if the client adds `&sync=1` [P] |
