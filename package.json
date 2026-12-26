@@ -15,15 +15,20 @@
     "db:down": "docker compose down",
     "migrate": "npm run migrate -w @krikbuzz/server",
     "dev": "npm run dev -w @krikbuzz/server",
-    "typecheck": "tsc -p packages/contract && tsc -p packages/engine && tsc -p apps/server",
+    "typecheck": "tsc -p packages/contract && tsc -p packages/engine && tsc -p apps/server && tsc -p apps/web",
     "test": "vitest run",
     "measure": "tsx packages/engine/test/measure.ts",
     "eval": "tsx --env-file=.env apps/server/test/eval.ts",
     "load": "tsx --env-file=.env apps/server/test/load.ts",
     "replay": "tsx packages/engine/test/replay-cricsheet.ts",
-    "test:contract": "vitest run --project contract"
+    "test:contract": "vitest run --project contract",
+    "dev:web": "npm run dev -w @krikbuzz/web",
+    "build": "npm run build -w @krikbuzz/web",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
     "@types/express": "^5.0.6",
     "@types/node": "^24.19.5",
     "@types/pg": "^8.23.1",
