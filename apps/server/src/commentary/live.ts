@@ -113,7 +113,7 @@ export async function writeSummaries(db: Db, matchId: string, models: Model[]): 
      ORDER BY i.round_no, i.innings_no`, [matchId],
   );
   for (const { id, round_no } of rows) {
-    const innings = (await loadMatch(db, matchId, round_no)).innings.find((i) => i.id === id)!;
+    const innings = (await loadMatch(db, matchId, round_no))!.innings.find((i) => i.id === id)!;
     const { facts, highlights, example } = summarise(innings);
     const own = models.length ? await phrase(models, 'summary', ABOUT, example, TIMEOUT_MS) : undefined;
     await db.query(

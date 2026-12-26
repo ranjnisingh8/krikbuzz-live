@@ -1,14 +1,15 @@
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createGzip } from 'node:zlib';
-import { ballsQuery, simulateRequest } from '@krikbuzz/contract';
+import { ballsQuery, scorecardQuery, simulateRequest } from '@krikbuzz/contract';
 import { Router } from 'express';
 import type { Guards } from '../auth/middleware.ts';
 import type { Db } from '../db.ts';
-import { parseBody } from '../http/errors.ts';
+import { ApiError, parseBody } from '../http/errors.ts';
 import { matchNotFound, requireMatch } from './middleware.ts';
 import type { BallStore } from './store.ts';
 import { scoreView } from './view.ts';
+import { scorecard } from './scorecard.ts';
 import { simulate } from './writer.ts';
 
 export interface MatchDeps {
@@ -27,6 +28,8 @@ export function matchRoutes({ db, guards, balls, announce }: MatchDeps): Router 
       SELECT m.id, m.title, m.status, m.last_seq, m.current_round,
         json_build_array(json_build_object('id', a.id, 'name', a.name),
                          json_build_object('id', b.id, 'name', b.name)) AS teams,
+        coalesce((SELECT min(b.seq) FROM innings r JOIN balls b ON b.innings_id = r.id
+          WHERE r.match_id = m.id AND r.round_no = m.current_round), m.last_seq + 1) AS round_start,
         i.innings_no, i.batting_team_id, i.runs, i.wickets, i.legal_balls, i.target, p.next
       FROM matches m
       JOIN teams a ON a.id = m.team_a_id
@@ -53,6 +56,7 @@ export function matchRoutes({ db, guards, balls, announce }: MatchDeps): Router 
         battingTeamId: m.batting_team_id,
         score: scoreView(m.runs, m.wickets, m.legal_balls, m.target),
         lastSeq: m.last_seq,
+        roundStartSeq: m.round_start,
         nextPrediction: m.next ?? null,
       })),
     });
@@ -91,6 +95,13 @@ export function matchRoutes({ db, guards, balls, announce }: MatchDeps): Router 
       if ((error as NodeJS.ErrnoException).code !== 'ERR_STREAM_PREMATURE_CLOSE') throw error;
       // Otherwise the client simply went away.
     }
+  });
+
+  router.get('/matches/:id/scorecard', requireMatch(balls), async (req, res) => {
+    const { round, innings } = parseBody(scorecardQuery, req.query);
+    const card = await scorecard(db, req.params.id as string, round, innings);
+    if (!card) throw new ApiError('NOT_FOUND', 'There is no such innings.');
+    res.json(card);
   });
 
   router.post('/matches/:id/simulate', ...guards.requireAdmin, requireMatch(balls), async (req, res) => {

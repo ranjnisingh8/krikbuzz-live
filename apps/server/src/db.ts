@@ -11,8 +11,11 @@ const types: pg.CustomTypesConfig = {
 
 export type Db = pg.Pool;
 
-export function createDb(connectionString: string): Db {
-  const pool = new pg.Pool({ connectionString, max: 20, connectionTimeoutMillis: 5000, types });
+export function createDb(connectionString: string, max = 20): Db {
+  const pool = new pg.Pool({
+    connectionString, max, connectionTimeoutMillis: 5000, types,
+    min: Math.min(4, max), // stay open when idle: opening one can be slow on a busy machine
+  });
   // A connection that drops while in use reports it twice: to the running query, which handles
   // it, and as an event that would stop the whole process if nobody listened.
   pool.on('connect', (client) => client.on('error', () => {}));

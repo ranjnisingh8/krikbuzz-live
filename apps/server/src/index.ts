@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { pino } from 'pino';
 import { loadConfig, modelProviders } from './config.ts';
 import { startServer } from './server.ts';
@@ -14,6 +15,7 @@ const server = await startServer({
   ballIntervalMs: config.BALL_INTERVAL_MS,
   firstBallDelayMs: config.FIRST_BALL_DELAY_MS,
   models: modelProviders(config),
+  webRoot: fileURLToPath(new URL('../../web/dist', import.meta.url)),
   log,
 });
 log.info({ port: server.port }, 'listening');

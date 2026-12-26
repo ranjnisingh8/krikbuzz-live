@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
 import type { Logger } from 'pino';
@@ -20,17 +22,27 @@ export interface AppDeps {
   balls: BallStore;
   moderate: Moderator;
   models: Model[];
+  /** Folder of the built web app. Without it only the API is served. */
+  webRoot?: string | undefined;
   /** Something changed in a match: every instance should look at the database. */
   announce(matchId: string): void;
   log: Logger;
 }
 
-export function createApp({ db, tokens, balls, moderate, models, announce, log }: AppDeps): Express {
+export function createApp({ db, tokens, balls, moderate, models, announce, webRoot, log }: AppDeps): Express {
   const app = express();
   const guards = createGuards(db, tokens);
 
   app.set('trust proxy', 'loopback, uniquelocal'); // the reverse proxy on our private network
-  app.use(helmet());
+  app.use(helmet({
+    contentSecurityPolicy: {
+      directives: {
+        'connect-src': ["'self'", 'ws:', 'wss:'], // older Safari does not count WebSockets as 'self'
+        'font-src': ["'self'"], 'style-src': ["'self'", "'unsafe-inline'"],
+        'upgrade-insecure-requests': null, // the proxy handles HTTPS; this would break plain HTTP on a local network
+      },
+    },
+  }));
   app.use((req, res, next) => {
     const start = performance.now();
     const path = req.path; // no query string, headers or body: they may hold private data
@@ -51,6 +63,12 @@ export function createApp({ db, tokens, balls, moderate, models, announce, log }
   app.use('/api', askRoutes({ db, guards, balls, models }));
   app.use('/api', chatRoutes({ db, guards, balls, moderate, announce }));
 
+  app.use('/api', notFound);
+  if (webRoot && existsSync(join(webRoot, 'index.html'))) {
+    // File names under /assets contain a hash of the content, so they never change.
+    app.use('/assets', express.static(join(webRoot, 'assets'), { immutable: true, maxAge: '1y', index: false }));
+    app.use(express.static(webRoot, { maxAge: 0 }));
+  }
   app.use(notFound);
   app.use(errorHandler(log));
   return app;

@@ -23,6 +23,8 @@ import { createSettler } from './play/settle.ts';
 export interface ServerOptions {
   port: number;
   databaseUrl: string;
+  /** Most database connections at once. PostgreSQL allows 100 in total by default. */
+  databaseConnections?: number;
   redisUrl?: string | undefined;
   jwtSecret: string;
   admin?: { email: string; password: string } | undefined;
@@ -32,6 +34,7 @@ export interface ServerOptions {
   firstBallDelayMs: number;
   /** AI models, best first. Everything works without them, with less variety. */
   models?: ProviderSettings[];
+  webRoot?: string;
   /** Time between batches of live commentary. */
   commentaryMs?: number;
   log: Logger;
@@ -39,7 +42,7 @@ export interface ServerOptions {
 
 export async function startServer(options: ServerOptions) {
   const { log } = options;
-  const db = createDb(options.databaseUrl);
+  const db = createDb(options.databaseUrl, options.databaseConnections);
   db.on('error', (err) => log.error({ err }, 'idle database connection failed'));
 
   const applied = await migrate(db);
@@ -63,7 +66,7 @@ export async function startServer(options: ServerOptions) {
   const doorbell = createDoorbell(options.redisUrl, onChange, log);
   const app = createApp({
     db, balls, log, tokens: createTokens(options.jwtSecret), announce: doorbell.ring,
-    moderate: createModerator(models.map(modelJudge), log), models,
+    moderate: createModerator(models.map(modelJudge), log), models, webRoot: options.webRoot,
   });
   const writers = startWriters({
     db, matchId: DEMO, models, log, everyMs: options.commentaryMs ?? 10_000,

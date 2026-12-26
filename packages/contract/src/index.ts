@@ -171,6 +171,8 @@ export const matchesResponse = z.object({
       battingTeamId: z.string(),
       score,
       lastSeq: count,
+      /** The first ball of this round, or the next ball if it has none yet. */
+      roundStartSeq: seq,
       nextPrediction: z.object({ round: count, innings: count, over: count }).nullable(),
     }),
   ),
@@ -228,3 +230,28 @@ export const askResponse = z.object({
 });
 
 export const simulateResponse = z.object({ balls: z.array(ball).min(1), lastSeq: seq });
+
+export const scorecardQuery = z.object({
+  round: digits.pipe(z.number().min(1).max(2_147_483_647)).optional(),
+  innings: digits.pipe(z.number().min(1).max(2)).optional(),
+});
+export const scorecardResponse = z.object({
+  round: z.number().int().positive(),
+  innings: z.number().int().min(1).max(2),
+  battingTeam: person,
+  bowlingTeam: person,
+  score,
+  batters: z.array(z.object({
+    id: z.string(), name: z.string(), runs: count, balls: count, fours: count, sixes: count,
+    out: z.object({ kind: z.string(), bowler: person, fielder: person.nullable() }).nullable(),
+  })),
+  bowlers: z.array(z.object({
+    id: z.string(), name: z.string(), overs: z.string(), runs: count, wickets: count, wides: count, noBalls: count,
+  })),
+  extras: z.object({ wide: count, noBall: count, bye: count, legBye: count }),
+  summary: z.object({ text: z.string(), highlights: z.array(highlight) }).nullable(),
+  asOfSeq: count,
+});
+export type Scorecard = z.infer<typeof scorecardResponse>;
+
+export * from './figures.ts';
