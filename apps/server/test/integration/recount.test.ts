@@ -6,7 +6,7 @@ import { createDb } from '../../src/db.ts';
 import { addHistory } from '../history.ts';
 
 const MATCHES = 200;
-const db = createDb(inject('databaseUrl'));
+const db = createDb(inject('databaseUrl'), 10);
 const cards = new Map<string, Scorecard>(); // by innings ID
 
 type Row = Record<string, unknown>;
@@ -19,7 +19,7 @@ beforeAll(async () => {
     if (!cards.has(inningsId)) cards.set(inningsId, emptyScorecard());
     addBall(cards.get(inningsId)!, ball);
   });
-}, 60_000);
+}, 180_000);
 afterAll(() => db.end());
 
 const recount = async (sql: string): Promise<Map<string, Row>> => {

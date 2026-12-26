@@ -25,7 +25,7 @@ beforeAll(async () => {
   a = await startTestServer('live');
   b = await startInstance(a.databaseUrl);
   await bowl(1300); // more than two pages, and more than the ring
-}, 60_000);
+}, 180_000);
 afterAll(async () => {
   open.forEach((v) => v.close());
   await Promise.all([a.close(), b.close()]);

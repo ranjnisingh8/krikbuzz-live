@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { createDb } from '../../src/db.ts';
 import { migrate } from '../../src/migrate.ts';
 
-const db = createDb(inject('databaseUrl'));
+const db = createDb(inject('databaseUrl'), 10);
 let inningsId: string;
 let overId: string;
 let userId: string;

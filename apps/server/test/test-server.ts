@@ -27,7 +27,8 @@ export async function freshDatabase(suffix: string): Promise<string> {
 /** Starts an instance on a free port. No automatic play and no Redis, unless asked for. */
 export async function startInstance(databaseUrl: string, options: Partial<ServerOptions> = {}) {
   const server = await startServer({
-    port: 0, databaseUrl, jwtSecret: TEST_SECRET, admin: TEST_ADMIN,
+    port: 0, databaseUrl, databaseConnections: 10, // several test files share one PostgreSQL
+    jwtSecret: TEST_SECRET, admin: TEST_ADMIN,
     ballIntervalMs: 0, firstBallDelayMs: 0, log: pino({ level: 'silent' }), ...options,
   });
   return { ...server, databaseUrl, baseUrl: `http://127.0.0.1:${server.port}` };

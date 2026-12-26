@@ -175,7 +175,7 @@ it('summarises each innings once, with facts that match the balls', async () => 
   await new Promise((r) => setTimeout(r, 1200));
   for (const v of viewers) expect(ofRound(v)).toHaveLength(1);
   const summary = inningsSummaryMessage.parse(ofRound(viewers[0]!)[0]);
-  const second = (await loadMatch(plain.db, DEMO, round)).innings[1]!;
+  const second = (await loadMatch(plain.db, DEMO, round))!.innings[1]!;
   expect(summary.text).toContain(`${second.runs}/${second.wickets}`);
   expect(summary.highlights).toHaveLength(3);
   expect(await q('SELECT innings_id FROM innings_summaries GROUP BY 1 HAVING count(*) > 1')).toEqual([]);

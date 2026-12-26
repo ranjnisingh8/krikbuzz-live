@@ -7,7 +7,7 @@ import { createClient, newFan } from '../client.ts';
 import { TEST_ADMIN, TEST_SECRET } from '../test-server.ts';
 
 const call = createClient(inject('baseUrl'));
-const db = createDb(inject('databaseUrl'));
+const db = createDb(inject('databaseUrl'), 10);
 afterAll(() => db.end());
 
 const signup = async () => (await call('POST', '/api/auth/signup', { body: newFan() })).body;

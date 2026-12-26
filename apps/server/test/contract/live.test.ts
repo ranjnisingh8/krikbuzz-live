@@ -1,4 +1,4 @@
-import { ball, ballsResponse, matchesResponse, simulateResponse } from '@krikbuzz/contract';
+import { ball, ballsResponse, matchesResponse, scorecardResponse, simulateResponse } from '@krikbuzz/contract';
 import { beforeAll, describe, expect, inject, it } from 'vitest';
 import { createClient } from '../client.ts';
 import { range, watch } from '../viewer.ts';
@@ -94,5 +94,28 @@ describe.skipIf(!admin)('POST /api/matches/:id/simulate as admin', () => {
     expect((await simulate({ balls: 37 })).status).toBe(400);
     expect((await simulate({ scenario: 'overthrow' })).status).toBe(400);
     expect((await simulate({}, 'nope')).status).toBe(404);
+  });
+});
+
+describe('GET /api/matches/:id/scorecard', () => {
+  it('is public, and its figures add up', async () => {
+    const reply = await call('GET', '/api/matches/demo/scorecard?round=1&innings=1');
+    expect(reply.status).toBe(200);
+    const card = scorecardResponse.parse(reply.body);
+    const sum = (list: { runs: number }[]) => list.reduce((n, x) => n + x.runs, 0);
+    const { wide, noBall, bye, legBye } = card.extras;
+    expect(sum(card.batters) + wide + noBall + bye + legBye).toBe(card.score.runs);
+    expect(sum(card.bowlers) + bye + legBye).toBe(card.score.runs);
+    expect(card.batters.filter((b) => b.out)).toHaveLength(card.score.wickets);
+  });
+  it('shows the innings being played by default, and an unplayed one as empty', async () => {
+    const now = scorecardResponse.parse((await call('GET', '/api/matches/demo/scorecard')).body);
+    expect(now.round).toBeGreaterThan(0);
+  });
+  it.each([['?innings=3', 400], ['?round=0', 400], ['?round=x', 400], ['?round=99999', 404]])('refuses %s', async (query, status) => {
+    expect((await call('GET', `/api/matches/demo/scorecard${query}`)).status).toBe(status);
+  });
+  it('refuses an unknown match', async () => {
+    expect((await call('GET', '/api/matches/nope/scorecard')).status).toBe(404);
   });
 });

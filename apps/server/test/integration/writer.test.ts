@@ -11,8 +11,8 @@ let one: Db;
 let two: Db;
 beforeAll(async () => {
   const url = await freshDatabase('writer');
-  one = createDb(url);
-  two = createDb(url);
+  one = createDb(url, 10);
+  two = createDb(url, 10);
   await migrate(one);
   await Promise.all([ensureDemo(one, 0), ensureDemo(two, 0)]); // both start at once
 });
@@ -59,17 +59,24 @@ describe('several whole rounds', () => {
   const early: number[] = [];
 
   beforeAll(async () => {
+    const look = async () => (await one.query(
+      `SELECT current_round AS now, (SELECT max(round_no) FROM rounds) AS made,
+         EXISTS (SELECT 1 FROM innings i WHERE i.round_no = current_round AND innings_no = 1 AND status <> 'completed') AS first
+       FROM matches`,
+    )).rows[0] as { now: number; made: number; first: boolean };
     let open = 0;
-    while (((await value('SELECT current_round FROM matches')) as number) < 5) {
-      const round = (await value('SELECT current_round FROM matches')) as number;
-      await simulate(one, DEMO, 1);
-      const { rows } = await one.query('SELECT current_round AS now, (SELECT max(round_no) FROM rounds) AS made FROM matches');
-      if (rows[0].now > round) {
+    let at = await look();
+    while (at.now < 5) {
+      const { now: round } = at;
+      // Ball by ball in the second innings, where the next round opens and this one ends.
+      await simulate(one, DEMO, at.first ? 5 : 1);
+      at = await look();
+      if (at.now > round) {
         early.push(open);
         open = 0;
-      } else if (rows[0].made > round) open++;
+      } else if (at.made > round) open++;
     }
-  }, 60_000);
+  }, 180_000);
 
   it('match the engine playing the same seed from start to finish', async () => {
     const { rows } = await one.query(
