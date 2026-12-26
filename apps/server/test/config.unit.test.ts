@@ -14,6 +14,7 @@ it('reads complete AI providers, treats empty values as unset, and refuses half 
   expect(modelProviders(loadConfig({ ...base, ...primary }))).toEqual([
     { url: 'https://example.com/v1', key: 'secret-key', model: 'm', perMinute: 30, perDay: 1000 },
   ]);
+  expect(modelProviders(loadConfig({ ...base, ...primary, AI_PRIMARY_REASONING: 'low' }))[0]!.reasoning).toBe('low');
   const half = () => loadConfig({ ...base, ...primary, AI_PRIMARY_MODEL: '' });
   expect(half).toThrow(/AI_PRIMARY/);
   expect(half).not.toThrow(/secret-key/);

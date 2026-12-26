@@ -19,11 +19,13 @@ const schema = z.object({
   AI_PRIMARY_URL: optional(z.url()),
   AI_PRIMARY_KEY: optional(z.string()),
   AI_PRIMARY_MODEL: optional(z.string()),
+  AI_PRIMARY_REASONING: optional(z.string()),
   AI_PRIMARY_PER_MINUTE: z.coerce.number().int().positive().default(30),
   AI_PRIMARY_PER_DAY: z.coerce.number().int().positive().default(1000),
   AI_BACKUP_URL: optional(z.url()),
   AI_BACKUP_KEY: optional(z.string()),
   AI_BACKUP_MODEL: optional(z.string()),
+  AI_BACKUP_REASONING: optional(z.string()),
   AI_BACKUP_PER_MINUTE: z.coerce.number().int().positive().default(30),
   AI_BACKUP_PER_DAY: z.coerce.number().int().positive().default(1000),
   LOG_LEVEL: z.string().default('info'),
@@ -52,6 +54,9 @@ export function modelProviders(config: Config): ProviderSettings[] {
     const key = config[`AI_${which}_KEY`];
     const model = config[`AI_${which}_MODEL`];
     if (!url || !key || !model) return [];
-    return [{ url, key, model, perMinute: config[`AI_${which}_PER_MINUTE`], perDay: config[`AI_${which}_PER_DAY`] }];
+    return [{
+      url, key, model, reasoning: config[`AI_${which}_REASONING`],
+      perMinute: config[`AI_${which}_PER_MINUTE`], perDay: config[`AI_${which}_PER_DAY`],
+    }];
   });
 }

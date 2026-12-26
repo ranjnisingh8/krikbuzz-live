@@ -22,6 +22,14 @@ it('speaks the usual protocol and reads JSON, even inside a code block', async (
   expect(sent.body).toMatchObject({ model: 'stand-in', max_tokens: 10, response_format: { type: 'json_object' } });
 });
 
+it('limits thinking only if asked to: other models may refuse the field', async () => {
+  standIn.use(() => ({ ok: true }));
+  await createModel(standIn.settings, log).ask(request());
+  expect(standIn.requests.at(-1)!.body).not.toHaveProperty('reasoning_effort');
+  await createModel({ ...standIn.settings, reasoning: 'minimal' }, log).ask(request());
+  expect(standIn.requests.at(-1)!.body).toHaveProperty('reasoning_effort', 'minimal');
+});
+
 it('refuses replies that are not a JSON object', async () => {
   for (const bad of ['hello', '[1]', '"x"', 'null', '']) {
     standIn.use(() => bad);

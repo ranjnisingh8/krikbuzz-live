@@ -25,6 +25,8 @@ export interface ProviderSettings {
   url: string;
   key: string;
   model: string;
+  /** How much a reasoning model may think first, such as `minimal`. Sent only if set. */
+  reasoning?: string | undefined;
   perMinute: number;
   perDay: number;
 }
@@ -76,6 +78,7 @@ export function createModel(settings: ProviderSettings, log: Logger, now: () => 
             model: name,
             temperature: purpose === 'commentary' ? 0.9 : 0,
             max_tokens: maxTokens,
+            ...(settings.reasoning ? { reasoning_effort: settings.reasoning } : {}),
             response_format: { type: 'json_object' },
             messages: [
               { role: 'system', content: system },
