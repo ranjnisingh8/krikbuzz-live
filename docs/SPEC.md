@@ -299,6 +299,10 @@ Changing a wicket to a dot therefore keeps the batter in, facing newly simulated
 
 **Trade-off accepted:** in an outage, some harmless messages are refused. There is no "publish now, check later". No filter is perfect, so admins can also remove messages.
 
+**Built in step 4:** the rate limit, the rules and the strict local check. The two AI steps are empty until step 5, so for now a message with any unknown word gets 503. The word lists were written without a native speaker's review, and need one.
+
+**Live delivery.** Chat, closed and scored overs, and the leaderboard are read from the database by each instance, like balls. Without Redis they arrive up to about 0.5 s later. They are not replayed: after reconnecting, a client loads chat and the leaderboard over HTTP.
+
 **Quality test.** At least 200 labelled messages, including cricket phrases ("he killed that ball"), disguised abuse and Hinglish. Targets: no clear abuse published; under 5% of clean messages blocked while AI is available.
 
 ---

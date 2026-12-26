@@ -135,7 +135,7 @@ Public. 200 [?], highest points first. Optional `scope`: `all` (default), `round
 Shows fans with at least one scored call; top 100. Email is never included.
 
 ### `POST /api/matches/:id/chat`
-Fan. Request **[R]**: `{ "text": "What a shot!" }`, 1 to 280 characters [P].
+Fan. Request **[R]**: `{ "text": "What a shot!" }`, 1 to 280 characters, no control characters except line breaks and tabs [P].
 
 201 [P]:
 
@@ -256,11 +256,11 @@ Only `commentary` can change after a ball is stored. All match facts are permane
 | Endpoint | Access | Purpose |
 |---|---|---|
 | `GET /api/matches/:id/scorecard?round=&innings=` | Public | Full scorecard with `asOfSeq` |
-| `GET /api/matches/:id/chat?before=<id>` | Public | Last 50 messages |
+| `GET /api/matches/:id/chat?before=<id>` | Public | Last 50 messages, or the 50 before that ID. Oldest first, as `{ "messages": [ ... ] }` |
 | `GET /api/matches/:id/pulse?round=` | Public | Win estimate per ball, turning points |
 | `POST /api/matches/:id/fork` | Fan | `{seq, outcome}`; returns estimates. Stores nothing in the match |
 | `POST /api/matches/:id/reactions` | Fan | `{ballSeq, kind}` |
-| `GET /api/me`, `GET /api/me/predictions` | Fan | Profile and history |
+| `GET /api/me`, `GET /api/me/predictions` | Fan | Profile; own latest 50 calls, newest first, as `{ "predictions": [ ... ] }` |
 
 Detailed schemas for these are fixed when each feature is built. They cannot affect the required contract.
 
