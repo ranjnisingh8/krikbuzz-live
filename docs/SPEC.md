@@ -453,3 +453,5 @@ Item 4 need not block us: contract defaults apply until they answer. Items 1 and
 | Date | Change | Reason | Agreed by |
 |---|---|---|---|
 | 2026-12-27 | Added error codes the contract had not named: `NOT_FOUND`, `BODY_TOO_LARGE`, `INTERNAL`, `NOT_IMPLEMENTED` | Needed for unknown paths, the 16 KB limit, unexpected faults and unfinished endpoints. No required field changed | Pending review |
+| 2026-12-27 | Added `roundStartSeq` to each match in `GET /api/matches`: the first ball of the current round | The web app starts its stream there, instead of loading every ball ever bowled. An extra field; nothing else changed | Pending review |
+| 2026-12-27 | Light theme team colours set: Comets `#0A7560`, Tides `#6A45D1` | Section 13 had left them open. Automated contrast checks pass | Pending review |

@@ -89,6 +89,7 @@ Public. 200 [?]:
     "score": { "runs": 124, "wickets": 3, "legalBalls": 87, "overs": "14.3", "runRate": 8.55,
                "target": 165, "runsNeeded": 41, "ballsLeft": 33, "requiredRunRate": 7.45 },
     "lastSeq": 4182,
+    "roundStartSeq": 4001,
     "nextPrediction": { "round": 17, "innings": 2, "over": 15 }
   }]
 }
@@ -255,7 +256,7 @@ Only `commentary` can change after a ball is stored. All match facts are permane
 
 | Endpoint | Access | Purpose |
 |---|---|---|
-| `GET /api/matches/:id/scorecard?round=&innings=` | Public | Full scorecard with `asOfSeq` |
+| `GET /api/matches/:id/scorecard?round=&innings=` | Public | Full scorecard with `asOfSeq` and the innings summary, if written. Without parameters: the innings being played. 404 if the round does not exist |
 | `GET /api/matches/:id/chat?before=<id>` | Public | Last 50 messages, or the 50 before that ID. Oldest first, as `{ "messages": [ ... ] }` |
 | `GET /api/matches/:id/pulse?round=` | Public | Win estimate per ball, turning points |
 | `POST /api/matches/:id/fork` | Fan | `{seq, outcome}`; returns estimates. Stores nothing in the match |
