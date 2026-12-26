@@ -4,26 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { isKnownSafe } from '../src/moderation/approved.ts';
 import { createModerator, type Judge, type Verdict } from '../src/moderation/moderate.ts';
 import { isClearAbuse } from '../src/moderation/rules.ts';
+import { ABUSE, FINE } from './messages.ts';
 
-const ABUSE = [
-  'fuck you', 'FUCK this umpire', 'fuuuuck', 'f.u.c.k', 'f u c k', 'f-u-c-k off', 'fu.ck', 'fu\u200bck', 'ｆｕｃｋ', 'fück',
-  'you b1tch', 'b!tch', 'bitchhh', 'what a c u n t', 'сunt', 'asshole captain', 'a$$hole', 'bastards',
-  'motherfucker', 'nigger', 'n1gg3r', 'faggot', 'retarded bowler', 'paki', 'whore',
-  'madarchod', 'MADARCHOD', 'm@darch0d', 'maaadarchod', 'behenchod', 'bhenchod', 'bhosdike', 'chutiya', 'chutiye',
-  'chuuutiya', 'gaandu', 'gandu', 'saala harami', 'haramzade', 'randi', 'lodu',
-  'मादरचोद', 'चूतिया', 'भोसड़ी के', 'गांडू', 'हरामी', 'रंडी',
-  'I will kill you', "I'll k1ll you", 'kill yourself', 'kys', 'go die', 'hope you all die', 'hope he dies',
-  'jaan se maar dunga', 'tujhe maar dunga', 'जान से मार दूंगा', 'i will stab you',
-];
-const FINE = [
-  'he killed that ball', 'what a killer yorker', 'smashed it', 'that shot was filthy', 'absolute murder of the bowling',
-  'dying to see the last over', 'I just died laughing', 'just die laughing at this', 'shoot, he missed', 'bat and pad',
-  'Greetings from Nigeria', 'Gandhi stadium', 'Gandhinagar is loud today', 'Fukushima', 'Randive is my surname',
-  'chink in the armour', 'short leg, silly point', 'cow corner', 'assistant coach', 'class shot', 'Scunthorpe',
-  'the bowler beat the bat', 'cocktail of slower balls', 'maar diya chhakka', 'kya maara hai', 'maarega sixer',
-  'therapist needed after this over', 'grape juice', 'raccoon on the pitch', 'Pakistan played well', 'spicy pitch',
-  'गांडीव', 'क्या मारा है', 'वाह क्या शॉट', 'What a shot!!! 🔥🔥', '101! what a knock', 'cumin', 'shiitake',
-];
 const PLAIN = [
   'What a shot!', 'WHAT A SHOT 🔥🔥🔥', 'Come on Comets!', 'yesss', 'goood ball', 'Great over, 12 runs',
   'kya shot hai bhai', 'वाह क्या शॉट है', '6 6 6', '👏👏', 'run-out!', "that's a brilliant catch", '15-20 more runs needed',

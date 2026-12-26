@@ -1,5 +1,5 @@
 import {
-  chatHistoryResponse, chatResponse, leaderboardResponse, matchesResponse, myPredictionsResponse, predictionResponse,
+  askResponse, chatHistoryResponse, chatResponse, leaderboardResponse, matchesResponse, myPredictionsResponse, predictionResponse,
 } from '@krikbuzz/contract';
 import { beforeAll, describe, expect, inject, it } from 'vitest';
 import { createClient, newFan, type Reply } from '../client.ts';
@@ -94,5 +94,26 @@ describe('chat', () => {
     expectError(await call('POST', '/api/matches/nope/chat', { token, body: { text: 'hi' } }), 404, 'MATCH_NOT_FOUND');
     expect((await call('GET', `${CHAT}?before=x`)).status).toBe(400);
     expect((await call('GET', `${CHAT}?before=99999999999999999999`)).status).toBeLessThan(500);
+  });
+});
+
+describe('POST /api/matches/:id/ask', () => {
+  const ASK = '/api/matches/demo/ask';
+  it.each(['Who is the top scorer?', 'What is the score?', 'Who won the 1983 World Cup?', 'zxqv', '😀', '{{score}} ${1} %s'])('answers %s', async (question) => {
+    const reply = await call('POST', ASK, { token, body: { question } });
+    expect(reply.status).toBe(200);
+    const { answer, asOfSeq } = askResponse.parse(reply.body);
+    expect(answer.trim()).not.toBe('');
+    expect(asOfSeq).toBeGreaterThan(0);
+  });
+  it('refuses to invent an answer', async () => {
+    const reply = await call('POST', ASK, { token, body: { question: "What is Rao's career average?" } });
+    expect(reply.body.kind).toBe('refused');
+  });
+  it.each([[{}], [{ question: '' }], [{ question: 'a'.repeat(301) }], [{ question: 7 }]])('refuses %j', async (body) =>
+    expectError(await call('POST', ASK, { token, body }), 400, 'INVALID_INPUT'));
+  it('refuses no token and an unknown match', async () => {
+    expectError(await call('POST', ASK, { body: { question: 'score?' } }), 401, 'UNAUTHENTICATED');
+    expectError(await call('POST', '/api/matches/nope/ask', { token, body: { question: 'score?' } }), 404, 'MATCH_NOT_FOUND');
   });
 });

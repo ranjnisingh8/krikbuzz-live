@@ -76,7 +76,8 @@ class Viewer {
   other(m: Other) {
     others[m.type] = (others[m.type] ?? 0) + 1;
     if (m.type !== 'chat') return;
-    if (m.message.id <= (this.chats.at(-1) ?? 0)) problems.push(`viewer ${this.id}: chat repeated or out of order`);
+    // Never twice on one connection. After a reconnection, the contract allows a repeat.
+    if (m.message.id <= (this.chats.at(-1) ?? 0)) problems.push(`viewer ${this.id}: chat ${m.message.id} after ${this.chats.at(-1)} during ${phase}, ${this.reconnects} reconnects`);
     this.chats.push(m.message.id);
     (delays['chat'] ??= []).push(Date.now() - Date.parse(m.message.createdAt));
   }
@@ -86,6 +87,7 @@ class Viewer {
   connect() {
     const port = PORTS[(this.id + this.reconnects) % 2];
     this.socket = new WebSocket(`ws://127.0.0.1:${port}/ws?matchId=demo&since=${this.last}`);
+    this.chats = [];
     let caughtUp = false; // delay is only meaningful for balls bowled while connected
     const opened = Date.now();
     this.socket.on('message', (data) => {

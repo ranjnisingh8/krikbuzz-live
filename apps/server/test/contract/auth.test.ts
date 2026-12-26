@@ -110,7 +110,3 @@ describe('POST /api/matches/:id/simulate access', () => {
 it('unknown endpoints return a JSON 404', async () => {
   expectError(await call('GET', '/api/nope'), 404, 'NOT_FOUND');
 });
-
-describe('still to come', () => {
-  it.todo('step 5: ask');
-});
