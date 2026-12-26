@@ -1,5 +1,5 @@
 // Plain text for a ball, stated only from its facts. This is the emergency layer of SPEC
-// section 7. Until the AI-written bank exists (build step 5) it is the only one.
+// section 7, used only if the bank has no line. It should never appear.
 import type { BallResult } from '@krikbuzz/engine';
 import { person } from './view.ts';
 

@@ -1,5 +1,5 @@
 import { pino } from 'pino';
-import { loadConfig } from './config.ts';
+import { loadConfig, modelProviders } from './config.ts';
 import { startServer } from './server.ts';
 
 const config = loadConfig();
@@ -13,6 +13,7 @@ const server = await startServer({
   admin: email && password ? { email, password } : undefined,
   ballIntervalMs: config.BALL_INTERVAL_MS,
   firstBallDelayMs: config.FIRST_BALL_DELAY_MS,
+  models: modelProviders(config),
   log,
 });
 log.info({ port: server.port }, 'listening');

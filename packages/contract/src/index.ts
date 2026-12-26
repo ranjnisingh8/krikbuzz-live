@@ -137,6 +137,16 @@ export const predictionLockMessage = z.object({
 export const overSettledMessage = z.object({
   type: z.literal('over_settled'), ...overRef, runs: count, bucket: z.enum(BUCKETS),
 });
+export const commentaryMessage = z.object({
+  type: z.literal('commentary'), ballSeq: seq,
+  commentary: z.object({ text: z.string().min(1), source: z.enum(['ai_bank', 'ai_live', 'template']) }),
+});
+export const highlight = z.object({ text: z.string().min(1), evidence: z.array(seq) });
+export type Highlight = z.infer<typeof highlight>;
+export const inningsSummaryMessage = z.object({
+  type: z.literal('innings_summary'), round: z.number().int().positive(), innings: z.number().int(),
+  text: z.string().min(1), highlights: z.array(highlight),
+});
 export const syncMessage = z.object({ type: z.literal('sync'), lastSeq: count });
 
 export const ballsResponse = z.object({ balls: z.array(ball), nextSince: count.optional() });

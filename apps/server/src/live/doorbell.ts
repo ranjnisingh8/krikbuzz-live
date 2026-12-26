@@ -1,6 +1,6 @@
 // Tells other instances that something changed in a match. A message is only the match ID:
 // receivers read what is new from the database. Losing messages, or Redis itself, costs at most
-// the 500 ms until the next regular check.
+// the 250 ms until the next check for balls, and 500 ms for the rest.
 import type { Logger } from 'pino';
 import { createClient } from 'redis';
 
@@ -13,7 +13,7 @@ export interface Doorbell {
 
 export function createDoorbell(url: string | undefined, onRing: (matchId: string) => void, log: Logger): Doorbell {
   if (!url) {
-    log.warn('REDIS_URL is not set: other instances will notice changes within 500 ms');
+    log.warn('REDIS_URL is not set: other instances will notice changes up to half a second later');
     return { ring: onRing, close: async () => {} };
   }
   const options = {

@@ -2,9 +2,11 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Logger } from 'pino';
+import { createModel, type ProviderSettings } from './ai/model.ts';
 import { createApp } from './app.ts';
 import { createTokens } from './auth/tokens.ts';
 import { ensureAdmin } from './auth/users.ts';
+import { startWriters } from './commentary/live.ts';
 import { createDb } from './db.ts';
 import { createDoorbell } from './live/doorbell.ts';
 import { createFeed } from './live/feed.ts';
@@ -14,7 +16,8 @@ import { startMatchLoop } from './match/loop.ts';
 import { createBallStore } from './match/store.ts';
 import { DEMO, ensureDemo } from './match/writer.ts';
 import { migrate } from './migrate.ts';
-import { createModerator, type Judge } from './moderation/moderate.ts';
+import { modelJudge } from './moderation/judge.ts';
+import { createModerator } from './moderation/moderate.ts';
 import { createSettler } from './play/settle.ts';
 
 export interface ServerOptions {
@@ -27,8 +30,10 @@ export interface ServerOptions {
   ballIntervalMs: number;
   /** Time before the very first ball of a new database, so that over 0 can be predicted. */
   firstBallDelayMs: number;
-  /** AI models that judge chat messages, best first. */
-  judges?: Judge[];
+  /** AI models, best first. Everything works without them, with less variety. */
+  models?: ProviderSettings[];
+  /** Time between batches of live commentary. */
+  commentaryMs?: number;
   log: Logger;
 }
 
@@ -43,6 +48,8 @@ export async function startServer(options: ServerOptions) {
   else log.warn('ADMIN_EMAIL and ADMIN_PASSWORD are not set: no admin account was created');
   await ensureDemo(db, options.firstBallDelayMs);
 
+  const models = (options.models ?? []).map((settings) => createModel(settings, log));
+  if (!models.length) log.warn('no AI provider is set: chat accepts only known harmless words');
   const balls = createBallStore(db);
   const hub = createHub(balls, log);
   const feed = createFeed(db, [DEMO], hub.broadcast, log);
@@ -56,7 +63,11 @@ export async function startServer(options: ServerOptions) {
   const doorbell = createDoorbell(options.redisUrl, onChange, log);
   const app = createApp({
     db, balls, log, tokens: createTokens(options.jwtSecret), announce: doorbell.ring,
-    moderate: createModerator(options.judges ?? [], log),
+    moderate: createModerator(models.map(modelJudge), log), models,
+  });
+  const writers = startWriters({
+    db, matchId: DEMO, models, log, everyMs: options.commentaryMs ?? 10_000,
+    watched: () => hub.viewers() > 0, announce: () => doorbell.ring(DEMO),
   });
   const server = createServer(app);
   attachWebSocket(server, balls, hub, log);
@@ -77,6 +88,7 @@ export async function startServer(options: ServerOptions) {
     async close() {
       await loop?.stop();
       settler.close();
+      writers.close();
       feed.close();
       hub.close();
       const closed = new Promise((resolve) => server.close(resolve));

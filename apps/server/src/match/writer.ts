@@ -8,11 +8,14 @@ import {
   type BallInput, type InningsState, type Round, type Team,
 } from '@krikbuzz/engine';
 import type pg from 'pg';
+import { createChooser } from '../commentary/choose.ts';
+import { factsFromResult } from '../commentary/facts.ts';
 import { type Db, transaction } from '../db.ts';
 import { ApiError } from '../http/errors.ts';
 import { templateLine } from './template.ts';
 
 export const DEMO = 'demo';
+const chooseLine = createChooser();
 const TEAMS = new Map<string, Team>([COMETS, TIDES].map((t) => [t.id, t]));
 
 export const SCENARIOS = {
@@ -129,18 +132,24 @@ async function storeBall(client: pg.PoolClient, matchId: string, scenario?: Scen
   const seq = seqRows[0]!.last_seq;
 
   // The first ball of an over closes it to predictions, in this same transaction.
-  const over = await client.query<{ id: string }>(
+  const over = await client.query<{ id: string; batter_before: number }>(
     `UPDATE overs SET bowler_id = $3, runs = runs + $4, wickets = wickets + $5,
        legal_balls = legal_balls + $6, status = $7
-     WHERE innings_id = $1 AND over_no = $2 AND status = $8 RETURNING id`,
+     WHERE innings_id = $1 AND over_no = $2 AND status = $8
+     RETURNING id, (SELECT coalesce(sum(runs_bat), 0) FROM balls WHERE innings_id = $1 AND striker_id = $9) AS batter_before`,
     [
       now.id, b.over, b.bowler, b.total, b.wicket ? 1 : 0, b.isLegal ? 1 : 0,
       b.overComplete || state.end ? 'completed' : 'live',
-      b.deliveryInOver === 1 ? 'open' : 'live',
+      b.deliveryInOver === 1 ? 'open' : 'live', b.striker,
     ],
   );
   if (!over.rows[0]) throw new Error(`Match ${matchId}: over ${b.over} is not ready for this ball`);
 
+  // In memory, so no provider can delay a ball. The template only covers a broken bank.
+  const line = chooseLine(factsFromResult(b, {
+    battingTeam: teams[now.innings_no - 1]!.name, batterBefore: over.rows[0].batter_before,
+    wins: state.target !== null && state.runs >= state.target,
+  }));
   await client.query(
     `WITH ball AS (
        INSERT INTO balls (match_id, seq, innings_id, over_id, delivery_no, ball_in_over, striker_id,
@@ -151,13 +160,13 @@ async function storeBall(client: pg.PoolClient, matchId: string, scenario?: Scen
          $20, $21, $22, $23, $24, $25, $26, $27, $28, clock_timestamp())
        RETURNING id
      )
-     INSERT INTO commentary (ball_id, text, source) SELECT id, $29, 'template' FROM ball`,
+     INSERT INTO commentary (ball_id, text, source, bank_line_id) SELECT id, $29, $30, $31 FROM ball`,
     [
       matchId, seq, now.id, over.rows[0].id, b.deliveryInOver, b.ballInOver, b.striker, b.nonStriker,
       b.bowler, b.delivery, b.contact, b.runsRun, b.boundary, b.runsBat, b.wides, b.noBalls, b.byes,
       b.legByes, b.isLegal, b.isFreeHit, b.wicket?.kind ?? null, b.wicket?.playerOut ?? null,
       b.wicket?.fielder ?? null, b.wicket?.endBroken ?? null, b.scoreAfter, b.wicketsAfter,
-      b.legalAfter, before, templateLine(b),
+      b.legalAfter, before, line?.text ?? templateLine(b), line ? 'ai_bank' : 'template', line?.id ?? null,
     ],
   );
   await client.query(

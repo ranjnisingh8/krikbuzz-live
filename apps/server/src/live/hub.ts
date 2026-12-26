@@ -17,7 +17,7 @@ export const LIMITS = {
   unsentBytes: 1024 * 1024,
   /** Balls sent to a replaying viewer before waiting for the socket and other work. */
   replayBatch: 100,
-  checkMs: 500,
+  checkMs: 250,
   pingMs: 20_000,
 };
 export const CLOSE = { restarting: 1001, tooSlow: 4008 } as const;
