@@ -1,0 +1,13 @@
+**/node_modules
+**/dist
+**/test
+**/e2e
+.git
+.github
+.claude
+**/.env*
+docs
+test-results
+playwright-report
+*.md
+*.log

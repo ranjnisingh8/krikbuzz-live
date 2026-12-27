@@ -68,6 +68,9 @@ to include the admin check.
 with accessibility checks and a server restart. It uses the installed Edge on Windows and Chrome
 elsewhere; set `E2E_CHANNEL` to change that.
 
+`npm run check:live -- <address> [seconds]` watches a running site as 50 viewers and checks that every ball
+reaches everybody once and in order. It only reads.
+
 `npm run load -- [seconds] [stored balls] [full replays]` starts two servers and 50 viewers
 who also predict and chat (unless `FANS=0`), then kills a server, reconnects everybody and pauses Redis. It needs the Docker services.
 
@@ -85,3 +88,16 @@ replays real matches from [Cricsheet](https://cricsheet.org) JSON files, which a
 | `docs/SPEC.md` | Specification: the single source of truth |
 | `docs/API_CONTRACT.md` | Every endpoint and message |
 | `docs/SCORING_RULES.md` | Cricket scoring rules and required tests |
+
+## Live server
+
+`deploy/` runs the whole app on one Ubuntu server with Docker Compose: Caddy (HTTPS with an
+automatic certificate), two app instances, PostgreSQL and Redis. Only Caddy can be reached from
+outside. Fill in `deploy/.env` from `deploy/env.example` plus the `AI_*` lines of `.env`, then:
+
+- `deploy/server-init.sh` prepares a new server; give it as the server's start-up script.
+- `bash deploy/push.sh <host> <key file>` sends the committed code and starts it, one instance at a time.
+
+To try the same setup on your computer, use `SITE_ADDRESS=:80`, `HTTP_PORT=8088` and
+`HTTPS_PORT=8448` in the settings file, then
+`docker compose -f deploy/compose.yml --env-file <file> up -d --build`.

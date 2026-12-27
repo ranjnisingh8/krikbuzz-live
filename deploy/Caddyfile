@@ -1,0 +1,15 @@
+# SITE_ADDRESS is a host name (HTTPS with an automatic certificate) or :80 for a local test.
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	reverse_proxy app1:3000 app2:3000 {
+		lb_policy least_conn
+		# If one instance does not answer, try the other one before giving up.
+		lb_try_duration 5s
+		health_uri /api/health
+		health_interval 5s
+		health_timeout 3s
+		fail_duration 10s
+		# Viewers keep their connection when Caddy reloads its settings.
+		stream_close_delay 5m
+	}
+}
