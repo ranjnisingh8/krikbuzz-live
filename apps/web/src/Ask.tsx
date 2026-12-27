@@ -37,7 +37,7 @@ export function Ask() {
     }
   }
   const start = (question: string) => {
-    if (question.trim() && !busy) withAccount('Sign in to ask about the match.', () => void ask(question.trim()));
+    if (question.trim() && !busy) withAccount('You need a free account to ask about the match.', () => void ask(question.trim()));
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();

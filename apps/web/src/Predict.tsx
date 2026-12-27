@@ -22,7 +22,7 @@ export function Predict() {
       <Ranks />
       <div className="panel">
         <h2>Your calls</h2>
-        {!user ? <><p>Sign in to call overs and collect points.</p><button className="main" onClick={() => withAccount('Sign in to call overs and collect points.', () => {})}>Sign in</button></>
+        {!user ? <><p>Call overs and collect points with a free account.</p><button className="main" onClick={() => withAccount('You need a free account to call overs and collect points.', () => {})}>Create an account or sign in</button></>
           : !calls ? <p className="quiet">Loading your calls</p>
           : !calls.length ? <p>Call the runs in the next over, and it will appear here.</p>
           : <>

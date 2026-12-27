@@ -81,18 +81,36 @@ test('an outage keeps the score on screen, and missed balls arrive afterwards', 
   await expect(page.getByText('Reconnecting.')).toBeHidden();
 });
 
-test('the sign-in form works by keyboard and explains mistakes', async ({ page }) => {
+test('newcomers get a new account first, and returning fans the sign-in form, which explains mistakes', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Account' }).focus();
+  await page.getByRole('button', { name: 'Account', exact: true }).focus();
   await page.keyboard.press('Enter');
-  await page.getByRole('button', { name: 'Sign in or create an account' }).press('Enter');
+  await page.getByRole('dialog').getByRole('button', { name: 'Create an account or sign in' }).press('Enter');
+  await expect(page.getByRole('dialog', { name: 'Create an account' })).toBeVisible();
+  await page.getByLabel('Email').fill('kabir');
+  await page.getByLabel('Password').fill('short');
+  await page.getByRole('button', { name: 'Create account' }).click();
+  for (const text of ['Enter a name.', 'Enter a full email address', 'Use at least 8 characters.']) await expect(page.getByText(text)).toBeVisible();
+  await page.getByLabel('Email').fill('');
+  await page.getByRole('button', { name: 'I already have an account' }).press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Sign in' });
   await dialog.getByLabel('Email').fill('nobody@example.com');
   await dialog.getByLabel('Password').fill('wrong-password');
   await page.keyboard.press('Enter');
-  await expect(dialog.getByRole('alert')).not.toBeEmpty();
+  await expect(dialog.getByRole('alert')).toContainText('create one below');
+  await dialog.getByRole('button', { name: 'New here? Create an account' }).click();
+  await expect(page.getByLabel('Email')).toHaveValue('nobody@example.com');
   await page.keyboard.press('Escape');
-  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('dialog')).toBeHidden();
+
+  await page.getByRole('button', { name: 'Account', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Create an account or sign in' }).click();
+  await signUp(page, 'Kabir');
+  await page.getByRole('button', { name: 'Kabir' }).click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: 'Account', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Create an account or sign in' }).click();
+  await expect(dialog).toBeVisible();
 });
 
 for (const colorScheme of ['dark', 'light'] as const) {

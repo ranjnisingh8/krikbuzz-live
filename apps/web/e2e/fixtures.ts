@@ -60,7 +60,6 @@ export { expect } from '@playwright/test';
 export const open = (page: Page, tab: string) => page.getByRole('link', { name: tab, exact: true }).click();
 export async function signUp(page: Page, name: string) {
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: 'New here? Create an account' }).click();
   await dialog.getByLabel('Name shown to other fans').fill(name);
   await dialog.getByLabel('Email').fill(`fan-${randomUUID()}@example.com`);
   await dialog.getByLabel('Password').fill('secret123');

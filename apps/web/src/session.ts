@@ -3,6 +3,7 @@ import type { AuthResponse, Prediction, User } from '@krikbuzz/contract';
 import { createStore } from './store.ts';
 
 const KEY = 'krikbuzz.token';
+const KNOWN = 'krikbuzz.known';
 /** Private browsing may refuse storage. Then the session lasts until the page closes. */
 const stored = {
   read: () => { try { return localStorage.getItem(KEY); } catch { return null; } },
@@ -10,6 +11,9 @@ const stored = {
     try { if (token) localStorage.setItem(KEY, token); else localStorage.removeItem(KEY); } catch { /* see above */ }
   },
 };
+
+/** Whether this browser has had an account before. Newcomers are offered a new account first. */
+export const known = () => { try { return localStorage.getItem(KNOWN) !== null; } catch { return false; } };
 
 let token = stored.read();
 export const session = createStore<{ user: User | null; calls: Prediction[] | null; asking: null | { reason: string; then?: (() => void) | undefined } }>({
@@ -53,6 +57,7 @@ async function enter(path: string, body: object) {
   const reply = await request<AuthResponse>('POST', path, body);
   token = reply.token;
   stored.write(token);
+  try { localStorage.setItem(KNOWN, '1'); } catch { /* see above */ }
   const then = session.get().asking?.then;
   session.set({ user: reply.user, calls: null, asking: null });
   loadCalls().catch(() => {});

@@ -1,4 +1,9 @@
 # SITE_ADDRESS is a host name (HTTPS with an automatic certificate) or :80 for a local test.
+# The server's bare address leads to the real one. Set OLD_ADDRESS, such as http://192.0.2.1.
+{$OLD_ADDRESS:http://unused.invalid} {
+	redir https://{$SITE_ADDRESS}{uri} 302
+}
+
 {$SITE_ADDRESS} {
 	encode zstd gzip
 	reverse_proxy app1:3000 app2:3000 {

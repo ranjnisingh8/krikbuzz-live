@@ -57,7 +57,7 @@ export function CallCard() {
       <div className="buckets" role="group" aria-label={`${title}, runs`}>
         {BUCKETS.map((b) => (
           <button key={b} disabled={!open || busy !== null || Boolean(mine)} aria-pressed={mine?.bucket === b}
-            onClick={() => withAccount('Sign in to make your call.', () => void call(b))}>
+            onClick={() => withAccount('You need a free account to make your call.', () => void call(b))}>
             <strong>{label(b)}</strong> <span>{mine?.bucket === b ? 'your call' : busy === b ? 'sending' : 'runs'}</span>
           </button>
         ))}

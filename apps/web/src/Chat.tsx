@@ -66,7 +66,7 @@ export function Chat({ visible }: { visible: boolean }) {
   }
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (text.trim() && !busy && !wait) withAccount('Sign in to join the chat.', () => void send());
+    if (text.trim() && !busy && !wait) withAccount('You need a free account to join the chat.', () => void send());
   };
 
   return (
