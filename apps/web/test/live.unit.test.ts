@@ -24,11 +24,11 @@ const ball = (seq: number, round = 1): Ball => ({
   score: { runs: seq, wickets: 0, legalBalls: 1, runsNeeded: null },
 }) as unknown as Ball;
 
-let match: { id: string; round: number; innings: number; lastSeq: number; roundStartSeq: number };
+let match: { id: string; round: number; innings: number; lastSeq: number; roundStartSeq: number; nextPrediction?: { round: number; innings: number; over: number } | null };
 let failing = false;
 const get = vi.fn(async (path: string): Promise<any> => {
   if (failing) throw new Error('offline');
-  if (path === '/matches') return { matches: [{ ...match, nextPrediction: null }] };
+  if (path === '/matches') return { matches: [{ nextPrediction: null, ...match }] };
   if (path.includes('/chat')) return { messages: [] };
   if (path.includes('/leaderboard')) return { leaderboard: [] };
   return { summary: null };
@@ -88,6 +88,27 @@ describe('live connection', () => {
     await vi.advanceTimersByTimeAsync(300);
     expect(sockets).toHaveLength(2);
     expect(newest().url).toContain('since=2');
+  });
+
+  it('learns the next open over even if the over began before the connection was ready', async () => {
+    match = { ...match, nextPrediction: { round: 1, innings: 1, over: 0 } };
+    const live = start(); // reads the match just before over 0 begins
+    await settle();
+    match.nextPrediction = { round: 1, innings: 1, over: 1 };
+    newest().onopen!(); // after the message that said so
+    failing = true; // and the first attempt to ask again fails
+    newest().send(ball(1));
+    newest().send(ball(2));
+    await settle();
+    expect(live.store.get().match!.nextPrediction!.over).toBe(0);
+    failing = false;
+    newest().send(ball(3));
+    await settle();
+    expect(live.store.get().match!.nextPrediction!.over).toBe(1);
+    const asked = get.mock.calls.length;
+    newest().send(ball(4));
+    await settle();
+    expect(get.mock.calls.length).toBe(asked); // no more questions than needed
   });
 
   it('keeps everything on screen while reconnecting, then continues', async () => {

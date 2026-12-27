@@ -189,8 +189,7 @@ export function createLive(options: LiveOptions) {
         });
       case 'prediction_lock': {
         const crowds = Object.entries({ ...state.crowds, [overKey(message as unknown as OverRef)]: message.crowd }).slice(-10);
-        change({ crowds: Object.fromEntries(crowds) });
-        return refresh();
+        return change({ crowds: Object.fromEntries(crowds) });
       }
       case 'over_settled': {
         const { round, innings, over, runs, bucket } = message as unknown as Settled;
@@ -217,10 +216,12 @@ export function createLive(options: LiveOptions) {
     const first = state.balls[0];
     if (first && first.round !== ball.round) {
       change({ previous: state.balls, balls: [ball], crowds: {} });
-      refresh();
     } else change({ balls: [...state.balls, ball] });
-    if (inningsOver(ball)) refresh();
     if (ball.seq >= caughtUpAt && !state.caughtUp) change({ caughtUp: true });
+    // Asked at every ball until the answer is right: an over can begin while the page is still
+    // connecting, and then nobody tells us.
+    const next = state.match?.nextPrediction;
+    if (state.caughtUp && (!next || hasBegun(next, ball) || inningsOver(ball))) refresh();
   }
 
   return {
@@ -251,6 +252,10 @@ export function createLive(options: LiveOptions) {
   };
 }
 export type Live = ReturnType<typeof createLive>;
+
+/** Whether the over in `next` has begun by this ball, so that it can no longer be predicted. */
+export const hasBegun = (next: OverRef, { round, innings, over }: OverRef) =>
+  round !== next.round ? round > next.round : innings !== next.innings ? innings > next.innings : over >= next.over;
 
 /** Whether the innings ended with this ball. */
 export const inningsOver = ({ score }: Ball) => score.wickets === 10 || score.legalBalls === 120 || score.runsNeeded === 0;

@@ -1,7 +1,7 @@
 import type { Prediction } from '@krikbuzz/contract';
 import { useState } from 'react';
 import { ballsToNextOver, plural } from './cricket.ts';
-import { type Bucket, type Crowd, inningsOver, overKey, type OverRef } from './live.ts';
+import { type Bucket, type Crowd, hasBegun, inningsOver, overKey, type OverRef } from './live.ts';
 import { live, MATCH, useLive } from './match.ts';
 import { addCall, request, RequestFailed, session, withAccount } from './session.ts';
 import { useStore } from './store.ts';
@@ -19,7 +19,7 @@ export function CallCard({ name = 'Your call' }: { name?: string }) {
   const [problem, setProblem] = useState('');
 
   // The over began, but the server has not told us the next one yet.
-  const begun = next && last && last.round === next.round && (last.innings > next.innings || (last.innings === next.innings && last.over >= next.over));
+  const begun = next && last && hasBegun(next, last);
   const open = next && !begun ? next : null;
   const mine = open && calls?.find((c) => same(c, open));
 
