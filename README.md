@@ -2,13 +2,20 @@
 
 A real-time cricket match centre with AI. *Every ball moves the match.*
 
-**Status: build step 6 of 11.** The web app shows the match live on phones and computers. The demo match plays by itself and reaches viewers over WebSocket,
-from two server instances if wanted. Fans can call the runs in an over, climb the leaderboard and
-chat, and ask questions about the match. Accounts, roles and the admin `/simulate` endpoint work. The engine has been checked against 1,774 real matches, and still needs
-sign-off by a person who knows the Laws (see [docs/SCORING_RULES.md](docs/SCORING_RULES.md), section 4).
-It is not deployed yet, and has not been tried on a real phone. **No real AI provider has been tried yet**: the AI features
-were tested with a stand-in model. The order of work is in
-[docs/SPEC.md](docs/SPEC.md), section 14.
+**Live: https://kriketbuzz.duckdns.org**
+
+The demo match plays by itself, and every ball reaches phones and computers over WebSocket from two
+server instances. Fans can call the runs in an over, climb the leaderboard, chat, and ask questions
+about the match in English, Hindi or Hinglish. Accounts, roles and the admin `/simulate` endpoint work.
+
+**Checked on the live site, 27 December 2026:** all 73 contract tests; 50 viewers received every ball
+once and in order, at most 2.6 s apart; the site was back 24 s after a restart of the server.
+Real models (Gemini, with Qwen on Groq as backup) moderate chat, write commentary and understand
+questions. In a short test each kept back 30 of 30 disguised insults.
+
+**Not done yet:** a trial on a real phone, a 24-hour run, and sign-off of the scoring rules by a person
+who knows the Laws ([docs/SCORING_RULES.md](docs/SCORING_RULES.md), section 4). The engine has been
+checked against 1,774 real matches. The order of work is in [docs/SPEC.md](docs/SPEC.md), section 14.
 
 ## Run it
 
