@@ -92,6 +92,7 @@ export function Chat({ visible }: { visible: boolean }) {
         <input id="chat-text" value={text} maxLength={MOST} onChange={(e) => setText(e.target.value)} placeholder="Say something about the match" autoComplete="off" enterKeyHint="send" aria-describedby="chat-problem" />
         <button className="main" disabled={!text.trim() || busy || wait > 0}>{wait > 0 ? `Wait ${wait}` : 'Send'}</button>
       </form>
+      <p className="notice">Messages are checked by outside AI services. Don't share personal details.</p>
       <p id="chat-problem" className="problem" role="alert">{problem && (wait > 0 || !problem.startsWith('You can send')) ? problem : ''}</p>
     </div>
   );

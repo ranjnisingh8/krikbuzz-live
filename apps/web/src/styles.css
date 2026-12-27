@@ -27,6 +27,7 @@ h2 { font-size: 18px; font-weight: 700; line-height: 1.25; }
 h3 { font-size: 15px; font-weight: 700; margin: 20px 0 8px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .quiet { color: var(--soft); font-size: 15px; }
+.notice { color: var(--soft); font-size: 13px; padding-top: 6px; }
 .problem { color: var(--live); font-size: 15px; }
 .problem:empty { display: none; }
 .pad { padding: 16px; }

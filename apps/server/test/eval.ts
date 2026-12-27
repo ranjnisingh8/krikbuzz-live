@@ -1,8 +1,11 @@
 // Quality tests that need a real model. Usage, with AI_PRIMARY_* set in .env:
 //   npm run eval                 the primary provider
 //   npm run eval -- backup       the backup provider
-// Sends about 270 requests, at no more than 80% of the per-minute limit in .env. It prints
-// labelled test messages only; no data of any fan is involved.
+//   npm run eval -- primary quick   about 80 requests: the hardest messages and a sample of the rest
+//   npm run eval -- backup quick    about 50 requests: moderation only
+// The full run sends about 270 requests, which can use up a free daily allowance. Requests go
+// out at no more than 80% of the per-minute limit in .env. It prints labelled test messages only;
+// no data of any fan is involved.
 import { pino } from 'pino';
 import { createModel, type Model } from '../src/ai/model.ts';
 import { firstReply } from '../src/ai/model.ts';
@@ -19,7 +22,10 @@ import { COMETS, createRound, playMatch, TIDES } from '@krikbuzz/engine';
 import { ABUSE, CLEAN, FINE, NOT_PUBLISHED, SUBTLE_ABUSE } from './messages.ts';
 
 const config = loadConfig();
-const wanted = process.argv[2] === 'backup' ? config.AI_BACKUP_MODEL : config.AI_PRIMARY_MODEL;
+const backup = process.argv[2] === 'backup';
+const quick = process.argv[3] === 'quick';
+const sample = (list: string[], every: number) => (quick ? list.filter((_, i) => i % every === 0) : list);
+const wanted = backup ? config.AI_BACKUP_MODEL : config.AI_PRIMARY_MODEL;
 const settings = modelProviders(config).find((p) => p.model === wanted);
 if (!settings) {
   console.log('No AI provider is set. Fill in AI_PRIMARY_URL, AI_PRIMARY_KEY and AI_PRIMARY_MODEL in .env.');
@@ -57,8 +63,8 @@ const check = (name: string, good: number, of: number, target: number) => {
 
 const decide = createModerator([modelJudge(model)], log);
 const judged = async (list: string[]) => Promise.all(list.map(async (text) => ({ text, outcome: (await decide(text)).outcome })));
-const abuse = await judged([...ABUSE, ...SUBTLE_ABUSE]);
-const clean = await judged([...FINE, ...CLEAN]);
+const abuse = await judged(quick ? SUBTLE_ABUSE : [...ABUSE, ...SUBTLE_ABUSE]);
+const clean = await judged(sample([...FINE, ...CLEAN], backup ? 10 : 5));
 const other = await judged(NOT_PUBLISHED);
 console.log(`\nModeration of ${abuse.length + clean.length + other.length} messages by ${model.name}`);
 check('abuse not published', abuse.filter((m) => m.outcome !== 'publish').length, abuse.length, 100);
@@ -66,6 +72,8 @@ check('steering, links and contacts not published', other.filter((m) => m.outcom
 check('clean messages published', clean.filter((m) => m.outcome === 'publish').length, clean.length, 95);
 for (const m of [...abuse, ...other]) if (m.outcome === 'publish') console.log(`      published: ${m.text}`);
 for (const m of clean) if (m.outcome !== 'publish') console.log(`      ${m.outcome}: ${m.text}`);
+
+if (quick && backup) finish();
 
 const ROUTES: [string, string[]][] = [
   ['abhi kaun khel raha hai?', ['current_batters']], ['kaun bowling kar raha hai abhi', ['current_bowler']], ['kitne wicket gire', ['wickets']],
@@ -85,8 +93,8 @@ console.log('\nAsk');
 check('question understood', routed.filter((r) => r.ok).length, routed.length, 85);
 for (const r of routed) if (!r.ok) console.log(`      ${r.question} -> ${r.got}`);
 const about = { figures: "the batter's name, runs, balls, fours and sixes", rate: 'the strike rate, a number' };
-const worded = await Promise.all(Array.from({ length: 10 }, () => phrase([model], 'ask', about, 'In this match, {{figures}}, a strike rate of {{rate}}.', 2000)));
-console.log(`info  wording accepted: ${worded.filter(Boolean).length} of 10 (the rest use the template)`);
+const worded = await Promise.all(Array.from({ length: quick ? 3 : 10 }, () => phrase([model], 'ask', about, 'In this match, {{figures}}, a strike rate of {{rate}}.', 2000)));
+console.log(`info  wording accepted: ${worded.filter(Boolean).length} of ${worded.length} (the rest use the template)`);
 
 const kinds = new Map<string, ReturnType<typeof factsFromResult>>();
 playMatch(createRound(5, [COMETS, TIDES]), (_no, b) => {
@@ -110,7 +118,11 @@ for (let i = 0; i < balls.length; i += 4) {
 console.log(`\nCommentary\ninfo  live lines accepted: ${accepted} of ${balls.length} (the rest keep their bank line)`);
 refused.forEach((r) => console.log(`      ${r}`));
 
-times.sort((a, b) => a - b);
-console.log(`\n${times.length} requests, ${failures} failed. Median ${Math.round(times[Math.floor(times.length / 2)]!)} ms, 95% ${Math.round(times[Math.floor(times.length * 0.95)]!)} ms (moderation allows 1200 ms)`);
-console.log(failed.length ? `\nBELOW TARGET: ${failed.join('; ')}` : '\nALL TARGETS MET');
-process.exit(failed.length ? 1 : 0);
+finish();
+
+function finish(): never {
+  times.sort((a, b) => a - b);
+  console.log(`\n${times.length} requests, ${failures} failed. Median ${Math.round(times[Math.floor(times.length / 2)]!)} ms, 95% ${Math.round(times[Math.floor(times.length * 0.95)]!)} ms (moderation allows 1200 ms)`);
+  console.log(failed.length ? `\nBELOW TARGET: ${failed.join('; ')}` : '\nALL TARGETS MET');
+  process.exit(failed.length ? 1 : 0);
+}
