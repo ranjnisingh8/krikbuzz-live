@@ -65,7 +65,7 @@ export function Ask() {
         <input id="ask-text" value={text} maxLength={300} onChange={(e) => setText(e.target.value)} placeholder="Ask about this match" autoComplete="off" enterKeyHint="send" />
         <button className="main" disabled={!text.trim() || busy}>Ask</button>
       </form>
-      <p className="notice">Questions may go to outside AI services. Don't include personal details.</p>
+      <p className="fine-print">May use outside AI services. Don't share personal details.</p>
     </div>
   );
 }
