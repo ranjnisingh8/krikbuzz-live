@@ -3,6 +3,7 @@
 //   npm run eval -- backup       the backup provider
 //   npm run eval -- primary quick   about 80 requests: the hardest messages and a sample of the rest
 //   npm run eval -- backup quick    about 50 requests: moderation only
+//   npm run eval -- primary commentary   3 requests: commentary only
 // The full run sends about 270 requests, which can use up a free daily allowance. Requests go
 // out at no more than 80% of the per-minute limit in .env. It prints labelled test messages only;
 // no data of any fan is involved.
@@ -12,9 +13,9 @@ import { firstReply } from '../src/ai/model.ts';
 import { phrase } from '../src/ai/phrase.ts';
 import { INTENTS, PLAYERS } from '../src/ask/question.ts';
 import { ROUTING_PROMPT } from '../src/ask/service.ts';
-import { classify, factsFromResult, slots } from '../src/commentary/facts.ts';
+import { classify, factsFromResult } from '../src/commentary/facts.ts';
 import { problem } from '../src/commentary/check.ts';
-import { COMMENTARY_PROMPT } from '../src/commentary/live.ts';
+import { COMMENTARY_PROMPT, commentaryInput } from '../src/commentary/live.ts';
 import { loadConfig, modelProviders } from '../src/config.ts';
 import { modelJudge } from '../src/moderation/judge.ts';
 import { createModerator } from '../src/moderation/moderate.ts';
@@ -61,6 +62,11 @@ const check = (name: string, good: number, of: number, target: number) => {
   if (share < target) failed.push(name);
 };
 
+if (process.argv[3] === 'commentary') {
+  await commentary();
+  process.exit();
+}
+
 const decide = createModerator([modelJudge(model)], log);
 const judged = async (list: string[]) => Promise.all(list.map(async (text) => ({ text, outcome: (await decide(text)).outcome })));
 const abuse = await judged(quick ? SUBTLE_ABUSE : [...ABUSE, ...SUBTLE_ABUSE]);
@@ -96,28 +102,7 @@ const about = { figures: "the batter's name, runs, balls, fours and sixes", rate
 const worded = await Promise.all(Array.from({ length: quick ? 3 : 10 }, () => phrase([model], 'ask', about, 'In this match, {{figures}}, a strike rate of {{rate}}.', 2000)));
 console.log(`info  wording accepted: ${worded.filter(Boolean).length} of ${worded.length} (the rest use the template)`);
 
-const kinds = new Map<string, ReturnType<typeof factsFromResult>>();
-playMatch(createRound(5, [COMETS, TIDES]), (_no, b) => {
-  const f = factsFromResult(b, { battingTeam: '', wins: false, batterBefore: 10 });
-  if (kinds.size < 12) kinds.set(classify(f), f);
-});
-const balls = [...kinds.values()].map((f, i) => ({ f, ballSeq: i + 1 }));
-let accepted = 0;
-const refused: string[] = [];
-for (let i = 0; i < balls.length; i += 4) {
-  const batch = balls.slice(i, i + 4);
-  const input = { balls: batch.map(({ f, ballSeq }) => ({ ballSeq, outcome: classify(f).replaceAll('_', ' '), slots: Object.entries(slots(f)).flatMap(([n, v]) => (v ? [`{${n}}`] : [])) })) };
-  const reply = await firstReply([model], { purpose: 'commentary', system: COMMENTARY_PROMPT, input, maxTokens: 600, timeoutMs: 4000 }, (r) => (Array.isArray(r.lines) ? r.lines : undefined));
-  for (const line of (reply?.value ?? []) as { ballSeq: number; text: string }[]) {
-    const ball = batch.find((b) => b.ballSeq === line?.ballSeq);
-    const why = ball && typeof line.text === 'string' ? problem(line.text, ball.f) : 'not a line';
-    if (why) refused.push(`${line?.text}  (${why})`);
-    else accepted++;
-  }
-}
-console.log(`\nCommentary\ninfo  live lines accepted: ${accepted} of ${balls.length} (the rest keep their bank line)`);
-refused.forEach((r) => console.log(`      ${r}`));
-
+await commentary();
 finish();
 
 function finish(): never {
@@ -125,4 +110,31 @@ function finish(): never {
   console.log(`\n${times.length} requests, ${failures} failed. Median ${Math.round(times[Math.floor(times.length / 2)]!)} ms, 95% ${Math.round(times[Math.floor(times.length * 0.95)]!)} ms (moderation allows 1200 ms)`);
   console.log(failed.length ? `\nBELOW TARGET: ${failed.join('; ')}` : '\nALL TARGETS MET');
   process.exit(failed.length ? 1 : 0);
+}
+
+async function commentary() {
+  const kinds = new Map<string, ReturnType<typeof factsFromResult>>();
+  playMatch(createRound(5, [COMETS, TIDES]), (_no, b) => {
+    const f = factsFromResult(b, { battingTeam: '', wins: false, batterBefore: 10 });
+    if (kinds.size < 12) kinds.set(classify(f), f);
+  });
+  const balls = [...kinds.values()].map((f, i) => ({ f, ballSeq: i + 1 }));
+  let accepted = 0;
+  const refused: string[] = [];
+  for (let i = 0; i < balls.length; i += 4) {
+    const batch = balls.slice(i, i + 4);
+    const input = commentaryInput(batch.map(({ f, ballSeq }) => [ballSeq, f]));
+    const reply = await firstReply([model], { purpose: 'commentary', system: COMMENTARY_PROMPT, input, maxTokens: 600, timeoutMs: 4000 }, (r) => (Array.isArray(r.lines) ? r.lines : undefined));
+    for (const line of (reply?.value ?? []) as { ballSeq: number; text: string }[]) {
+      const ball = batch.find((b) => b.ballSeq === line?.ballSeq);
+      const why = ball && typeof line.text === 'string' ? problem(line.text, ball.f) : 'not a line';
+      if (why) refused.push(`${line?.text}  (${why})`);
+      else {
+        accepted++;
+        console.log(`      ok: ${line.text}`);
+      }
+    }
+  }
+  console.log(`\nCommentary\ninfo  live lines accepted: ${accepted} of ${balls.length} (the rest keep their bank line)`);
+  refused.forEach((r) => console.log(`      ${r}`));
 }

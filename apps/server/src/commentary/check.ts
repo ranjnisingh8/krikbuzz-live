@@ -49,10 +49,14 @@ a again all and another as at away but by can does for from gets gives goes good
 keeps lovely makes more much neat nice now of off on once only side simple so solid some steady tidy that the their them there
 they this through to up well what when with won't work yet pressure bowling batting fine perfect response answer asks tight
 smart clever calm moves along ticks total adds added wanted needed exactly brilliant superb classy value reward rewarded
+bring delivers delivered adding alongside together reach reaching bringing taking giving sending score scoreboard board fans enjoy enjoys
 `.trim().split(/\s+/);
 
 const words = (line: string) => line.replace(/\{\w+\}/g, ' ').toLowerCase().match(/[a-z]+(?:[-'][a-z]+)*/g) ?? [];
 const KNOWN = new Set([...Object.values(BANK), ...Object.values(MOMENTS)].flat().flatMap(words).concat(NEUTRAL));
+
+/** Every word a live line may use. The model is told, so that it does not write in vain. */
+export const ALLOWED_WORDS: string = [...KNOWN].sort().join(' ');
 
 /** Why the line may not be used, or null if it may. `line` still has its slots. */
 export function problem(line: string, f: BallFacts): string | null {

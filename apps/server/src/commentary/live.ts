@@ -9,8 +9,9 @@ import { battingLine, bestBowlers, bowlingLine, fillFacts, topScorers } from '..
 import { batting, bowling, count, type Innings, loadMatch, overs } from '../ask/data.ts';
 import type { Db } from '../db.ts';
 import { BALL_SELECT, ballView, type BallRow } from '../match/view.ts';
-import { problem } from './check.ts';
-import { classify, factsFromBall, fill, slots } from './facts.ts';
+import { BANK } from './bank.ts';
+import { ALLOWED_WORDS, problem } from './check.ts';
+import { type BallFacts, classify, factsFromBall, fill, slots } from './facts.ts';
 
 const TIMEOUT_MS = 4000;
 const BATCH = 6;
@@ -35,10 +36,24 @@ async function alone(db: Db, job: string, work: () => Promise<void>): Promise<vo
 }
 
 export const COMMENTARY_PROMPT = `You write live commentary for a cricket match: one line per ball, fresh and vivid but strictly factual.
-The input is JSON: {"balls": [{"ballSeq", "outcome", "slots"}]}. "outcome" is all that is known about the ball.
+The input is JSON: {"balls": [{"ballSeq", "outcome", "slots", "examples"}]}. "outcome" is all that is known about the ball.
+"examples" are true lines for that ball. Write a new line that claims nothing they do not, in the same short, natural style. Most lines need only one or two slots.
 Refer to people and scores only through the slots listed for that ball, written in braces, such as {batter}.
 Never write digits, names, or number words that are not the outcome. Never mention the kind of shot, a direction, a fielding position, the pitch, the crowd, the weather or anything else not given.
-Each line has at most 120 characters. Reply with JSON only: {"lines": [{"ballSeq": number, "text": "..."}]}`;
+Use only words from this list, exactly as written; any other word makes the line useless: ${ALLOWED_WORDS}
+Each line has at most 90 characters. Reply with JSON only: {"lines": [{"ballSeq": number, "text": "..."}]}`;
+
+/** What the model is told about the balls. */
+export const commentaryInput = (balls: Iterable<[ballSeq: number, facts: BallFacts]>) => ({
+  balls: [...balls].map(([ballSeq, f]) => {
+    const lines = BANK[classify(f)];
+    return {
+      ballSeq, outcome: classify(f).replaceAll('_', ' '),
+      slots: Object.entries(slots(f)).flatMap(([name, value]) => (value ? [`{${name}}`] : [])),
+      examples: [0, 1, 2].map((i) => lines[(ballSeq + i) % lines.length]),
+    };
+  }),
+});
 
 /** Replaces the bank lines of the latest balls. Returns how many. */
 export async function writeLiveLines(db: Db, matchId: string, models: Model[], after: number): Promise<{ last: number; written: number }> {
@@ -51,12 +66,7 @@ export async function writeLiveLines(db: Db, matchId: string, models: Model[], a
   const balls = new Map(rows.map((r) => [r.seq, factsFromBall(ballView(r))]));
   if (!balls.size) return { last: after, written: 0 };
   const last = rows.at(-1)!.seq;
-  const input = {
-    balls: [...balls].map(([ballSeq, f]) => ({
-      ballSeq, outcome: classify(f).replaceAll('_', ' '),
-      slots: Object.entries(slots(f)).flatMap(([name, value]) => (value ? [`{${name}}`] : [])),
-    })),
-  };
+  const input = commentaryInput(balls);
   const reply = await firstReply(
     models, { purpose: 'commentary', system: COMMENTARY_PROMPT, input, maxTokens: 600, timeoutMs: TIMEOUT_MS },
     ({ lines }) => (Array.isArray(lines) ? (lines as unknown[]) : undefined),
