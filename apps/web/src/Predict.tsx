@@ -2,12 +2,11 @@ import type { Prediction } from '@krikbuzz/contract';
 import { useEffect, useState } from 'react';
 import { CallCard, label } from './CallCard.tsx';
 import type { Leader } from './live.ts';
-import { live, MATCH, useLive, useWide } from './match.ts';
+import { live, MATCH, useLive } from './match.ts';
 import { get, loadCalls, session, withAccount } from './session.ts';
 import { useStore } from './store.ts';
 
 export function Predict() {
-  const wide = useWide();
   const user = useStore(session, (s) => s.user);
   const calls = useStore(session, (s) => s.calls);
   const settled = useLive((s) => s.settled);
@@ -18,13 +17,13 @@ export function Predict() {
   const scored = calls?.filter((c) => c.status === 'settled') ?? [];
   return (
     <>
-      {!wide && <CallCard />}
+      <CallCard name="Next over" />
       <Ranks />
       <div className="panel">
-        <h2>Your calls</h2>
-        {!user ? <><p>Call overs and collect points with a free account.</p><button className="main" onClick={() => withAccount('You need a free account to call overs and collect points.', () => {})}>Create an account or sign in</button></>
-          : !calls ? <p className="quiet">Loading your calls</p>
-          : !calls.length ? <p>Call the runs in the next over, and it will appear here.</p>
+        <h2>Your predictions</h2>
+        {!user ? <><p>Predict overs and collect points with a free account.</p><button className="main" onClick={() => withAccount('You need a free account to predict overs and collect points.', () => {})}>Create an account or sign in</button></>
+          : !calls ? <p className="quiet">Loading your predictions</p>
+          : !calls.length ? <p>Choose a range above, and your prediction will appear here.</p>
           : <>
               {scored.length > 0 && <p className="quiet">Last {scored.length} scored: {scored.filter((c) => c.points === 10).length} exact.</p>}
               <ul className="calls">{calls.slice(0, 20).map((c) => <Call key={c.id} call={c} />)}</ul>
@@ -65,11 +64,11 @@ function Ranks() {
       </div>
       {failed && scope === 'round' ? <p role="alert">The leaderboard could not be loaded. It will try again after the next over.</p>
         : !rows ? <p className="quiet">Loading</p>
-        : !rows.length ? <p>No calls scored yet. The first points come when an over ends.</p>
+        : !rows.length ? <p>No predictions scored yet. The first points come when an over ends.</p>
         : (
           <table className="ranks">
             <caption className="sr">Top ten</caption>
-            <thead><tr><th scope="col">Fan</th><th scope="col">Exact</th><th scope="col">Calls</th><th scope="col">Points</th></tr></thead>
+            <thead><tr><th scope="col">Fan</th><th scope="col">Exact</th><th scope="col">Played</th><th scope="col">Points</th></tr></thead>
             <tbody>{rows.map((r) => (
               <tr key={r.userId} className={r.userId === user?.id ? 'in' : ''}>
                 <th scope="row"><span className="rank">{r.rank}</span>{r.name}{r.userId === user?.id && ' (you)'}</th><td>{r.exact}</td><td>{r.predictions}</td><td><strong>{r.points}</strong></td>

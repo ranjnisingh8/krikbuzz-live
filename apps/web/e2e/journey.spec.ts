@@ -31,9 +31,15 @@ test('signing in continues the call, and points arrive when the over ends', asyn
   await expect(card).toContainText('100%');
   await game.bowl('dot', 5);
   await open(page, 'Predict');
-  const predict = page.getByRole('region', { name: 'Predict' });
+  const predict = page.getByRole('region', { name: 'Predict', exact: true });
   await expect(predict.locator('.ranks')).toContainText('Meera (you)');
   await expect(predict.locator('.calls')).toContainText('+10');
+  // The buttons are where a fan looks for them, at every size.
+  const next = predict.getByRole('region', { name: 'Next over' });
+  await expect(next).toContainText('Predict over');
+  await next.getByRole('button', { name: '6–10' }).click();
+  await expect(next).toContainText('Prediction locked in');
+  await expect(predict.locator('.calls li')).toHaveCount(2);
   // The session survives a reload.
   await page.reload();
   await expect(predict.locator('.calls')).toContainText('+10');

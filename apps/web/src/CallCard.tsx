@@ -11,7 +11,7 @@ export const label = (bucket: string) => bucket.replace('-', '–');
 const same = (c: Prediction, o: OverRef) => c.round === o.round && c.innings === o.innings && c.over === o.over;
 
 /** The call for the next over, and under it how the running over is going for this fan. */
-export function CallCard() {
+export function CallCard({ name = 'Your call' }: { name?: string }) {
   const last = useLive((s) => s.balls.at(-1));
   const next = useLive((s) => s.match?.nextPrediction ?? null);
   const calls = useStore(session, (s) => s.calls);
@@ -33,8 +33,8 @@ export function CallCard() {
       addCall(prediction);
     } catch (error) {
       const { code, message } = error as RequestFailed;
-      if (code === 'OVER_LOCKED') setProblem('Too late: that over has just begun. Call the next one.');
-      else if (code === 'ALREADY_PREDICTED') setProblem('You have already called this over.');
+      if (code === 'OVER_LOCKED') setProblem('Too late: that over has just begun. Predict the next one.');
+      else if (code === 'ALREADY_PREDICTED') setProblem('You have already predicted this over.');
       else setProblem(message);
       live.refresh();
     } finally {
@@ -44,10 +44,10 @@ export function CallCard() {
 
   const nextMatch = open && last && open.round !== last.round;
   const nextInnings = open && last && !nextMatch && open.innings !== last.innings;
-  const title = !open ? 'Next over' : nextMatch ? 'Over 1 of the next match' : nextInnings ? 'Over 1 of the second innings' : `Over ${open.over + 1}`;
+  const title = !open ? 'Predict the next over' : nextMatch ? 'Predict over 1 of the next match' : nextInnings ? 'Predict over 1 of the second innings' : `Predict over ${open.over + 1}`;
   const left = last && !inningsOver(last) ? ballsToNextOver(last) : 0;
   return (
-    <section className="call" aria-label="Your call">
+    <section className="call" aria-label={name}>
       <div className="call-head">
         <h2>{title}: how many runs?</h2>
         {open && (nextMatch || (nextInnings && !inningsOver(last!))
@@ -57,13 +57,13 @@ export function CallCard() {
       <div className="buckets" role="group" aria-label={`${title}, runs`}>
         {BUCKETS.map((b) => (
           <button key={b} disabled={!open || busy !== null || Boolean(mine)} aria-pressed={mine?.bucket === b}
-            onClick={() => withAccount('You need a free account to make your call.', () => void call(b))}>
+            onClick={() => withAccount('You need a free account to predict.', () => void call(b))}>
             <strong>{label(b)}</strong> <span>{mine?.bucket === b ? 'your call' : busy === b ? 'sending' : 'runs'}</span>
           </button>
         ))}
       </div>
       {problem ? <p className="problem" role="alert">{problem}</p>
-        : <p className="quiet">{mine ? 'Locked in. Good luck.' : 'Right range 10 points, one range off 3.'}</p>}
+        : <p className="quiet">{mine ? 'Prediction locked in. Good luck.' : open ? 'Tap a range. Right range: 10 points, one range off: 3.' : 'Predictions open again in a moment.'}</p>}
       <Running />
     </section>
   );
